@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { ladderRows, playerSeasonRows } from '../src/stats.js';
 import {
   playerFouls, teamComparison, rankOf, ordinal, teamList, meetings, recentGames, closeGames,
-  teamLeaders, matchupBreakdown, refereeNotes, upcomingGames, currentStreak,
+  teamLeaders, leadersWithin, LEADER_CATEGORIES, matchupBreakdown, refereeNotes, upcomingGames, currentStreak,
   headToHead, seasonYear, teamsPresent, priorSearchOrder,
 } from '../src/scout.js';
 
@@ -78,12 +78,32 @@ test('currentStreak counts finals too', () => {
 test('teamLeaders', () => {
   const cam = teamLeaders(players, CAM);
   assert.equal(cam.points[0].name, 'Jackson Meshanic');
-  assert.equal(cam.points.length, 3);
+  for (const c of LEADER_CATEGORIES) {
+    const rows = cam[c.key];
+    if (!rows.length) continue;
+    assert.ok(rows.length >= 2 && rows.length <= 5, `${c.key}: ${rows.length}`);
+    // Everyone past the first two is within the cut of the leader.
+    assert.ok(rows.slice(2).every((r) => r[c.sort] >= rows[0][c.sort] * c.cut), c.key);
+  }
   assert.ok(cam.rebounds[0].rpg >= cam.rebounds[1].rpg);
   assert.ok(cam.threes.every((r) => r.thmpg > 0));
   assert.ok(cam.discipline.every((r) => r.tech + r.unsp + r.dq > 0));
   const war = teamLeaders(players, byName('Warrandyte'));
   assert.equal(war.points[0].name, 'Lanyc Shuler');
+});
+
+test('leadersWithin: list length shows one standout or a shared load', () => {
+  const rows = (...v) => v.map((ppg, i) => ({ name: `P${i}`, ppg }));
+  const names = (r) => r.map((x) => x.ppg);
+  // One 20-point scorer, everyone else 5-7: the leader plus the minimum second name.
+  assert.deepEqual(names(leadersWithin(rows(20, 7, 6, 5), 'ppg', 0.6)), [20, 7]);
+  // Four 12-14 scorers: all four.
+  assert.deepEqual(names(leadersWithin(rows(14, 13, 12.5, 12, 6), 'ppg', 0.6)), [14, 13, 12.5, 12]);
+  // Exactly on the cut counts; never more than five.
+  assert.deepEqual(names(leadersWithin(rows(10, 6, 5.9), 'ppg', 0.6)), [10, 6]);
+  assert.equal(leadersWithin(rows(10, 10, 10, 10, 10, 10, 10), 'ppg', 0.6).length, 5);
+  assert.deepEqual(names(leadersWithin(rows(8), 'ppg', 0.6)), [8]);
+  assert.deepEqual(leadersWithin([], 'ppg', 0.6), []);
 });
 
 test('matchupBreakdown: last meeting vs season averages', () => {

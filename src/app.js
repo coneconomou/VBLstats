@@ -579,7 +579,7 @@ function leaderTable(cat, rows) {
   };
   return `
     <div class="leader">
-      <div class="leader-title">${esc(cat.title)}</div>
+      <div class="leader-title" title="Everyone averaging at least ${Math.round(cat.cut * 100)}% of the leader (2 to 5 players)">${esc(cat.title)}</div>
       <table class="mini">
         <thead><tr><th class="left">Player</th><th>GP</th>${cat.cols.map(([l]) => `<th>${esc(l)}</th>`).join('')}</tr></thead>
         <tbody>${rows.map((r) => `<tr><td class="left">${esc(r.name)}</td><td class="muted">${r.gp}</td>${cat.cols.map((c, i) => `<td class="${i === 0 ? 'strong' : ''}">${esc(fmt(r, c))}</td>`).join('')}</tr>`).join('')}</tbody>

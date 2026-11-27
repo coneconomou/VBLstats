@@ -174,27 +174,45 @@ export function closeGames(fixtures, teamId, margin = 5) {
   return { close: close.length, played: games.length };
 }
 
-// Top players per category for one team. Players need a few games so a single big night doesn't top the list.
+// Leaders per category for one team. Players need a few games so a single big night doesn't top the list.
+//
+// The list length says whether one player carries the category or the load is shared: everyone within
+// `cut` of the leader (e.g. 0.6 = at least 60% of the leader's average) is listed, at least LEADERS_MIN
+// and at most LEADERS_MAX. Each `cut` was picked from the 2026 Big V season (146 teams, all divisions) as
+// the value that spreads teams most evenly across 2/3/4/5 names, so the count itself carries the most
+// information; NBL1 South 2026 gives a similar spread. Fouls sit much closer together than the other stats
+// (a team's 5th-highest fouler is typically ~70% of its top one), hence the stricter cut.
+export const LEADERS_MIN = 2;
+export const LEADERS_MAX = 5;
 export const LEADER_CATEGORIES = [
-  { key: 'points', title: 'Scoring', sort: 'ppg', cols: [['PPG', 'ppg']] },
-  { key: 'rebounds', title: 'Rebounding', sort: 'rpg', cols: [['RPG', 'rpg'], ['OR', 'orpg']] },
-  { key: 'assists', title: 'Assists', sort: 'apg', cols: [['APG', 'apg'], ['TO', 'tpg']] },
-  { key: 'threes', title: 'Three-point shooting', sort: 'thmpg', cols: [['3PM', 'thmpg'], ['3PA', 'thapg'], ['3P%', 'thp', 'pct']] },
-  { key: 'fouls', title: 'Fouls committed', sort: 'foulspg', cols: [['Fouls/g', 'foulspg'], ['Total', 'fouls', 'int'], ['Tech', 'tech', 'int']] },
-  { key: 'drawn', title: 'Draws fouls', sort: 'fdpg', cols: [['FD/g', 'fdpg'], ['FTA/g', 'ftapg'], ['FT%', 'ftp', 'pct']] },
+  { key: 'points', title: 'Scoring', sort: 'ppg', cut: 0.6, cols: [['PPG', 'ppg']] },
+  { key: 'rebounds', title: 'Rebounding', sort: 'rpg', cut: 0.6, cols: [['RPG', 'rpg'], ['OR', 'orpg']] },
+  { key: 'assists', title: 'Assists', sort: 'apg', cut: 0.55, cols: [['APG', 'apg'], ['TO', 'tpg']] },
+  { key: 'threes', title: 'Three-point shooting', sort: 'thmpg', cut: 0.45, cols: [['3PM', 'thmpg'], ['3PA', 'thapg'], ['3P%', 'thp', 'pct']] },
+  { key: 'fouls', title: 'Fouls committed', sort: 'foulspg', cut: 0.75, cols: [['Fouls/g', 'foulspg'], ['Total', 'fouls', 'int'], ['Tech', 'tech', 'int']] },
+  { key: 'drawn', title: 'Draws fouls', sort: 'fdpg', cut: 0.6, cols: [['FD/g', 'fdpg'], ['FTA/g', 'ftapg'], ['FT%', 'ftp', 'pct']] },
 ];
 
-export function teamLeaders(playerRows, teamId, top = 3) {
+// Sorted best-first: keep the leader's close followers (see LEADER_CATEGORIES), within LEADERS_MIN..LEADERS_MAX.
+export function leadersWithin(sorted, key, cut) {
+  if (!sorted.length) return [];
+  const bar = sorted[0][key] * cut;
+  const close = sorted.findIndex((r) => r[key] < bar);
+  const n = close === -1 ? sorted.length : close;
+  return sorted.slice(0, Math.min(LEADERS_MAX, Math.max(LEADERS_MIN, n)));
+}
+
+export function teamLeaders(playerRows, teamId) {
   const mine = playerRows.filter((r) => r.teamId === teamId);
   const maxGp = Math.max(0, ...mine.map((r) => r.gp));
   const minGp = Math.min(3, maxGp);
   const eligible = mine.filter((r) => r.gp >= minGp);
   const out = {};
   for (const c of LEADER_CATEGORIES) {
-    out[c.key] = [...eligible]
+    const sorted = eligible
       .filter((r) => r[c.sort] > 0)
-      .sort((x, y) => y[c.sort] - x[c.sort] || x.name.localeCompare(y.name))
-      .slice(0, top);
+      .sort((x, y) => y[c.sort] - x[c.sort] || x.name.localeCompare(y.name));
+    out[c.key] = leadersWithin(sorted, c.sort, c.cut);
   }
   // Discipline is about anyone who's been in trouble, regardless of games played.
   out.discipline = mine
