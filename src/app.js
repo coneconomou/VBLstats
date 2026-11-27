@@ -1,16 +1,19 @@
 import {
   getSeasons, getSeasonFixtures, getGame, getStandings, getSeasonPlayerStats, getTeamSeasonStats,
-  LEAGUES, setLeague, getLeague, setTotalsProgress,
+  LEAGUES, setLeague, getLeague, setTotalsProgress, getTournamentDivision, setTournamentProgress,
 } from './api.js';
 import { NBL1_COMPETITIONS } from './nbl1.js';
 import {
-  summariseFixture, roundsFromSeason, gamesInRound, defaultRound, roundLabel, pickCurrentSeason, periodScores, boxScore, COLUMNS,
+  summariseFixture, gameState, roundsFromSeason, gamesInRound, defaultRound, roundLabel, pickCurrentSeason, periodScores, boxScore, COLUMNS,
   nextOpponents, ladderRows, playerSeasonRows, sortRows, PLAYER_COLUMNS,
 } from './stats.js';
 import {
   teamList, meetings, headToHead, seasonYear, teamsPresent, priorSearchOrder, upcomingGames, recentGames, closeGames, teamComparison, teamLeaders, LEADER_CATEGORIES,
   matchupBreakdown, refereeNotes, ordinal, currentStreak,
 } from './scout.js';
+import {
+  TOURNAMENTS, tournamentDays, defaultDay, poolTables, poolOf, commonOpponents, tournamentNotes, dayLabel, longDayLabel,
+} from './tournament.js';
 import { markSvg } from './mark.js';
 
 document.querySelector('.brand').insertAdjacentHTML('afterbegin', markSvg());
@@ -147,7 +150,7 @@ async function renderResults(token, requestedRound) {
     <nav class="rounds" aria-label="Round">
       ${rounds.map((r) => `<a href="#/results/${r}" class="${r === round ? 'active' : ''}">${r === 'finals' ? 'Finals' : esc(r)}</a>`).join('')}
     </nav>
-    ${games.length ? `<div class="cards">${games.map(card).join('')}</div>`
+    ${games.length ? `<div class="cards">${games.map((g) => card(g)).join('')}</div>`
       : '<p class="muted center">No games in this round.</p>'}`;
   // Centre the active round in the strip. Not scrollIntoView: that can also scroll the whole page sideways.
   const strip = app.querySelector('.rounds');
@@ -155,7 +158,7 @@ async function renderResults(token, requestedRound) {
   strip.scrollLeft = active.offsetLeft - strip.clientWidth / 2 + active.offsetWidth / 2;
 }
 
-function card(g) {
+function card(g, base = '#/game/') {
   const [a, b] = g.teams;
   const played = g.state !== 'upcoming';
   const row = (t, other) => `
@@ -164,18 +167,18 @@ function card(g) {
       <span class="card-score">${played ? esc(t.score ?? '') : ''}</span>
     </div>`;
   return `
-    <a class="card${g.prior ? ' prior' : ''}" href="#/game/${esc(g.id)}">
+    <a class="card${g.prior ? ' prior' : ''}" href="${base}${esc(g.id)}">
       ${row(a, b)}${row(b, a)}
       <div class="card-meta">${status(g)}<span>${esc(formatDate(g.start))}</span>${g.prior ? priorTag(g.priorLabel) : ''}</div>
     </a>`;
 }
 
-// ---------- Ladder ----------
-
-async function renderLadder(token) {
 // Anything Scout shows from last season gets this tag (and the blue "prior" colour) so it can't pass for this season's.
 const priorTag = (label) => `<span class="prior-tag" title="From last season">${esc(label)}</span>`;
 
+// ---------- Ladder ----------
+
+async function renderLadder(token) {
   const [standings, fixtures] = await Promise.all([
     getStandings(state.seasonId),
     // Only needed for the "Next" column, so a failure here shouldn't block the ladder.
@@ -220,14 +223,19 @@ const priorTag = (label) => `<span class="prior-tag" title="From last season">${
 async function renderStats(token) {
   const res = await getSeasonPlayerStats(state.seasonId);
   if (token !== renderToken) return;
+  drawStatsPage(res, `${seasonName()} · Player stats`);
+}
+
+// res: Synergy-shaped player season stats (also what tournament totals look like).
+function drawStatsPage(res, title, notice = '') {
   const all = playerSeasonRows(res.data, res.includes);
   const teams = [...new Map(all.map((r) => [r.teamId, r.team])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
   if (!teams.some(([id]) => id === state.statsTeam)) state.statsTeam = 'all';
 
   app.innerHTML = `
-    ${incompleteNotice(res.incomplete)}
+    ${incompleteNotice(res.incomplete)}${notice}
     <div class="page-head">
-      <h2 class="section-title">${esc(seasonName())} · Player stats</h2>
+      <h2 class="section-title">${esc(title)}</h2>
       <select id="team-filter" aria-label="Team">
         <option value="all">All teams</option>
         ${teams.map(([id, name]) => `<option value="${esc(id)}">${esc(name)}</option>`).join('')}
@@ -261,7 +269,7 @@ function drawStatsTable(all) {
         <tbody>${rows.map((r, i) => `
           <tr>
             <td class="num">${i + 1}</td>
-            <td class="name"><span class="team-cell">${logo(r, 'tiny-logo')}<span>${esc(r.name)}<span class="sub">${esc(r.team)}</span></span></span></td>
+            <td class="name"><span class="team-cell">${logo({ logo: r.logo, short: r.short, name: r.team }, 'tiny-logo')}<span>${esc(r.name)}<span class="sub">${esc(r.team)}</span></span></span></td>
             ${columns.map((c) => `<td class="${c.key === key ? 'sorted' : ''}">${esc(c.fmt ? c.fmt(r) : r[c.key])}</td>`).join('')}
           </tr>`).join('')}
         </tbody>
@@ -281,8 +289,14 @@ function drawStatsTable(all) {
 // ---------- Game page ----------
 
 async function renderGame(id, token) {
-  const { fixture, people, teams, periods } = await getGame(id);
+  const data = await getGame(id);
   if (token !== renderToken) return;
+  const game = summariseFixture(data.fixture.data[0], data.fixture.includes);
+  drawGame(data, { href: `#/results/${game.round}`, label: roundLabel(game.round), context: `${game.season || game.competition} · ${roundLabel(game.round)}` });
+}
+
+// back: { href, label } for the back link, context: the line above the score.
+function drawGame({ fixture, people, teams, periods }, back) {
   const game = summariseFixture(fixture.data[0], fixture.includes);
   const quarters = periodScores(periods.data);
   const nPeriods = Math.max(0, ...Object.values(quarters).map((q) => q.length));
@@ -297,9 +311,9 @@ async function renderGame(id, token) {
 
   const won = (t, o) => (game.state === 'final' && t.score > o.score ? 'won' : '');
   app.innerHTML = `
-    <a class="back" href="#/results/${esc(game.round)}">← ${esc(roundLabel(game.round))}</a>
+    <a class="back" href="${esc(back.href)}">← ${esc(back.label)}</a>
     <section class="scoreboard">
-      <p class="muted small">${esc(game.season || game.competition)} · ${esc(roundLabel(game.round))}</p>
+      <p class="muted small">${esc(back.context)}</p>
       <div class="score-row">
         <div class="side home">${logo(home, 'big-logo')}<span class="team-name">${esc(home.name)}</span></div>
         <div class="score">
@@ -367,20 +381,6 @@ async function scoutSeasonData(seasonId) {
   };
 }
 
-async function renderScout(token, [idA, idB] = []) {
-  const season = await scoutSeasonData(state.seasonId);
-  if (token !== renderToken) return;
-  const { fixtures } = season;
-  const teams = teamList(fixtures.data, fixtures.includes);
-  if (teams.length < 2) {
-    app.innerHTML = `<h2 class="section-title">${esc(seasonName())} · Scout</h2><p class="muted center">Not enough teams in this season yet.</p>`;
-    return;
-  }
-  const upcoming = upcomingGames(fixtures.data, fixtures.includes);
-  const valid = (id) => teams.some((t) => t.id === id);
-  if (!valid(idA) || !valid(idB) || idA === idB) {
-    // Default to the next scheduled game, else the top two on the ladder.
-    const pick = upcoming[0]?.teams.map((t) => t.id) ?? season.ladder.slice(0, 2).map((r) => r.id);
 // Last season's fixtures never change, so they're kept for the whole visit. Not in localStorage: searching
 // several divisions' worth would push the saved games out.
 const priorFixtureCache = new Map();
@@ -431,6 +431,20 @@ async function priorSeasonStats(seasonId) {
   };
 }
 
+async function renderScout(token, [idA, idB] = []) {
+  const season = await scoutSeasonData(state.seasonId);
+  if (token !== renderToken) return;
+  const { fixtures } = season;
+  const teams = teamList(fixtures.data, fixtures.includes);
+  if (teams.length < 2) {
+    app.innerHTML = `<h2 class="section-title">${esc(seasonName())} · Scout</h2><p class="muted center">Not enough teams in this season yet.</p>`;
+    return;
+  }
+  const upcoming = upcomingGames(fixtures.data, fixtures.includes);
+  const valid = (id) => teams.some((t) => t.id === id);
+  if (!valid(idA) || !valid(idB) || idA === idB) {
+    // Default to the next scheduled game, else the top two on the ladder.
+    const pick = upcoming[0]?.teams.map((t) => t.id) ?? season.ladder.slice(0, 2).map((r) => r.id);
     [idA, idB] = pick.length === 2 ? pick : [teams[0].id, teams[1].id];
   }
   const a = teams.find((t) => t.id === idA);
@@ -610,15 +624,342 @@ function lastMeetingHtml(meeting, breakdown, seasonLabel) {
     </div>`;
 }
 
-function recentHtml(games) {
+function recentHtml(games, base = '#/game/') {
   if (!games.length) return '<p class="muted">No games played yet.</p>';
   return `<table class="mini recent"><tbody>${games.map((g) => `
-    <tr onclick="location.hash='#/game/${esc(g.id)}'">
+    <tr onclick="location.hash='${base}${esc(g.id)}'">
       <td class="muted">${esc(shortDate(g.start))}</td>
       <td class="left">${g.home ? 'vs' : '@'} ${esc(g.opponent)}${g.final ? ' <span class="tag">Final</span>' : ''}</td>
       <td><span class="form ${g.won ? 'w' : 'l'}">${g.won ? 'W' : 'L'}</span></td>
       <td class="strong">${g.scoreFor}–${g.scoreAgainst}</td>
     </tr>`).join('')}</tbody></table>`;
+}
+
+// ---------- Tournament mode ----------
+// A week-long event (Genius Sports data, see src/genius.js + src/tournament.js). URLs start with #/t/ so
+// league and tournament pages never collide; the URL alone says which mode we're in.
+
+const MODE_KEY = 'vblstats.mode';
+const TOUR_KEY = 'vblstats.tournament';
+const divKey = (tournamentId) => `vblstats.tournament.division.${tournamentId}`;
+const tourPicker = document.getElementById('tournament');
+const divPicker = document.getElementById('division');
+const TABS = {
+  league: [['results', 'Results', '#/results'], ['ladder', 'Ladder', '#/ladder'], ['stats', 'Stats', '#/stats'], ['scout', 'Scout', '#/scout']],
+  tournament: [['schedule', 'Schedule', '#/t/schedule'], ['pools', 'Pools', '#/t/pools'], ['stats', 'Stats', '#/t/stats'], ['scout', 'Scout', '#/t/scout']],
+};
+const isTournamentHash = () => /^#\/t(\/|$)/.test(location.hash);
+let mode = null;
+
+function setMode(m) {
+  if (m === mode) return;
+  mode = m;
+  store(MODE_KEY, m);
+  document.querySelector('.tabs').innerHTML = TABS[m].map(([page, label, href]) => `<a href="${href}" data-page="${page}">${label}</a>`).join('');
+  document.querySelector('.brand').setAttribute('href', m === 'tournament' ? '#/t/scout' : '#/scout');
+  document.querySelectorAll('.mode button').forEach((b) => b.classList.toggle('on', b.dataset.mode === m));
+  document.querySelectorAll('.league-only').forEach((el) => { el.hidden = m !== 'league'; });
+  document.querySelectorAll('.tournament-only').forEach((el) => { el.hidden = m !== 'tournament'; });
+}
+
+const currentTournament = () => TOURNAMENTS.find((t) => t.id === tourPicker.value) ?? TOURNAMENTS[0];
+function currentDivision() {
+  const t = currentTournament();
+  return t.divisions.find((d) => d.id === divPicker.value) ?? t.divisions[0];
+}
+
+function fillDivisions() {
+  const t = currentTournament();
+  divPicker.innerHTML = t.divisions.map((d) => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join('');
+  const saved = stored(divKey(t.id));
+  divPicker.value = t.divisions.some((d) => d.id === saved) ? saved : t.divisions[0].id;
+}
+
+const timeOf = (local) => new Date(local).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' });
+// Genius has no team logos: the team code in a circle instead.
+const codeLogo = (t, cls) => logo({ short: t.code ?? t.short, name: t.name }, cls);
+
+function tournamentNotices(d) {
+  return (d.stale ? '<p class="notice">Couldn\'t reach the tournament stats, showing the last saved copy.</p>' : '')
+    + (d.missing ? `<p class="notice">${d.missing} finished game${d.missing > 1 ? 's' : ''} couldn't be loaded, so the stats leave ${d.missing > 1 ? 'them' : 'it'} out. Reload the page to try again.</p>` : '')
+    + (d.noPlayByPlay ? `<p class="notice">Genius has no play-by-play for ${d.noPlayByPlay} finished game${d.noPlayByPlay > 1 ? 's' : ''}, so fouls drawn averages leave ${d.noPlayByPlay > 1 ? 'them' : 'it'} out.</p>` : '');
+}
+
+function entryStatus(e) {
+  return e.status === 'CANCELLED' ? '<span class="badge">CANCELLED</span>' : status({ state: gameState(e.status) });
+}
+
+// A schedule entry (parseSchedule + extras): teams can still be "to be determined" for finals.
+function entryCard(e) {
+  const st = gameState(e.status);
+  const played = st !== 'upcoming' && e.home && e.away;
+  const row = (t, o) => (t ? `
+    <div class="card-team ${played && t.score > o.score ? 'won' : ''}">
+      ${codeLogo(t, 'card-logo')}<span class="card-name">${esc(t.name)}</span>
+      <span class="card-score">${played ? esc(t.score ?? '') : ''}</span>
+    </div>` : `
+    <div class="card-team"><div class="card-logo logo-fallback">?</div><span class="card-name tbd">To be determined</span><span class="card-score"></span></div>`);
+  const inner = `${row(e.home, e.away)}${row(e.away, e.home)}
+    <div class="card-meta">${entryStatus(e)}<span>${esc(timeOf(e.start))}</span>${e.venue ? `<span>· ${esc(e.venue)}</span>` : ''}
+      ${e.final ? '<span>· <span class="stage">Finals</span></span>' : e.pool ? `<span>· ${esc(e.pool)}</span>` : ''}</div>`;
+  return played ? `<a class="card" href="#/t/game/${esc(e.id)}">${inner}</a>` : `<div class="card static">${inner}</div>`;
+}
+
+function renderTournamentSchedule(d, requestedDay) {
+  const days = tournamentDays(d.entries, d.isFinal);
+  if (!days.length) {
+    app.innerHTML = `<h2 class="section-title">${esc(d.title)} · Schedule</h2><p class="muted center">No games scheduled yet.</p>`;
+    return;
+  }
+  const day = days.some((x) => x.day === requestedDay) ? requestedDay : defaultDay(d.entries, nowUtc());
+  const games = d.entries.filter((e) => e.start?.startsWith(day))
+    .sort((a, b) => a.start.localeCompare(b.start) || a.venue.localeCompare(b.venue));
+  const times = [...new Set(games.map((e) => e.start))];
+  app.innerHTML = `
+    ${tournamentNotices(d)}
+    <h2 class="section-title">${esc(d.title)} · ${esc(longDayLabel(day))}</h2>
+    <nav class="rounds days" aria-label="Day">
+      ${days.map((x) => `<a href="#/t/schedule/${x.day}" class="${x.day === day ? 'active' : ''}">${esc(x.label)}<span class="sub">${esc(x.sub)}</span></a>`).join('')}
+    </nav>
+    ${times.map((t) => `<div class="time-head">${esc(timeOf(t))}</div>
+      <div class="cards">${games.filter((e) => e.start === t).map((e) => entryCard(e)).join('')}</div>`).join('')}
+    <p class="muted small" style="margin-top:16px">Times are venue time. Live scores can be up to 10 minutes behind.</p>`;
+  const strip = app.querySelector('.rounds');
+  const active = strip.querySelector('a.active');
+  if (active) strip.scrollLeft = active.offsetLeft - strip.clientWidth / 2 + active.offsetWidth / 2;
+}
+
+function renderTournamentGame(d, id) {
+  const e = d.entries.find((x) => x.id === id);
+  const day = e?.start?.slice(0, 10);
+  const back = {
+    href: day ? `#/t/schedule/${day}` : '#/t/schedule',
+    label: day ? longDayLabel(day) : 'Schedule',
+    context: `${d.title} · ${e?.final ? 'Finals' : e?.pool ?? ''}`,
+  };
+  const game = d.games[id];
+  if (!game) {
+    const why = e?.status === 'CONFIRMED' ? 'Genius has no box score for this game.' : 'No box score yet.';
+    app.innerHTML = `<a class="back" href="${esc(back.href)}">← ${esc(back.label)}</a><p class="muted center">${why}</p>`;
+    return;
+  }
+  drawGame(game, back);
+}
+
+function renderTournamentPools(d) {
+  const tables = poolTables(d.pools, d.fixtures);
+  const finals = d.entries.filter((e) => e.final).sort((a, b) => (a.start ?? '').localeCompare(b.start ?? ''));
+  const next = (n) => {
+    if (!n) return '';
+    if (n.live) return `v ${esc(n.opponent)} <span class="badge live">LIVE</span>`;
+    return `v ${esc(n.opponent)} · ${esc(dayLabel(n.start.slice(0, 10)))}, ${esc(timeOf(n.start))}${n.final ? ' <span class="stage">Finals</span>' : ''}`;
+  };
+  const table = (p) => `
+    <div class="panel">
+      <h3>${esc(p.label)}</h3>
+      <div class="table-wrap"><table class="data ladder">
+        <thead><tr><th class="num">#</th><th class="name">Team</th><th title="Played">P</th><th title="Wins">W</th><th title="Losses">L</th>
+          <th title="Points for">PF</th><th title="Points against">PA</th><th title="Points difference">+/−</th>
+          <th class="left" title="Every tournament game, oldest to newest">Form</th><th class="left">Next</th></tr></thead>
+        <tbody>${p.rows.map((r) => {
+          const diff = r.pointsFor - r.pointsAgainst;
+          return `<tr>
+            <td class="num">${esc(r.position ?? '–')}</td>
+            <td class="name"><span class="team-cell">${codeLogo(r, 'tiny-logo')}<span>${esc(r.name)}${r.inferred ? '<span class="sub">Not in Genius\'s table yet: record from results</span>' : ''}</span></span></td>
+            <td>${r.played}</td><td class="strong">${r.wins}</td><td>${r.losses}</td><td>${r.pointsFor}</td><td>${r.pointsAgainst}</td>
+            <td>${diff > 0 ? '+' : ''}${diff}</td>
+            <td class="left">${formPills(r.form)}</td>
+            <td class="left muted">${next(r.next)}</td></tr>`;
+        }).join('')}</tbody>
+      </table></div>
+    </div>`;
+  const side = (t) => (t ? esc(t.name) : '<span class="tbd muted">To be determined</span>');
+  app.innerHTML = `
+    ${tournamentNotices(d)}
+    <h2 class="section-title">${esc(d.title)} · Pools</h2>
+    ${tables.length ? `<section class="${tables.length > 1 ? 'scout-grid' : ''}">${tables.map(table).join('')}</section>`
+      : '<p class="muted center">No pool tables yet.</p>'}
+    ${finals.length ? `
+    <section class="panel">
+      <h3>Finals <span class="muted small">teams fill in once the pools finish</span></h3>
+      <div class="finals-list">${finals.map((e) => {
+        const played = gameState(e.status) !== 'upcoming' && e.home && e.away;
+        const inner = `<span class="muted small">${esc([e.start && `${dayLabel(e.start.slice(0, 10))} · ${timeOf(e.start)}`, e.venue].filter(Boolean).join(' · '))}</span>
+          <span>${side(e.home)} <span class="muted">v</span> ${side(e.away)}</span>
+          <span>${played ? `${entryStatus(e)} <span class="strong">${esc(e.home.score)}–${esc(e.away.score)}</span>` : ''}</span>`;
+        return played ? `<a class="finals-row" href="#/t/game/${esc(e.id)}">${inner}</a>` : `<div class="finals-row">${inner}</div>`;
+      }).join('')}</div>
+    </section>` : ''}`;
+}
+
+function renderTournamentStats(d) {
+  drawStatsPage(d.totals.players, `${d.title} · Player stats`, tournamentNotices(d));
+  app.querySelector('.page-head').insertAdjacentHTML('afterend', '<p class="muted small" style="margin:-8px 0 12px">Finished games only. FD (fouls drawn) is counted from the play-by-play.</p>');
+}
+
+function renderTournamentScout(d, idA, idB) {
+  const { fixtures } = d;
+  const teams = Object.values(fixtures.includes.resources.entities)
+    .map((e) => ({ id: e.entityId, name: e.nameFullLocal, short: e.additionalNames?.nameShortLocal ?? '', logo: null }))
+    .sort((x, y) => x.name.localeCompare(y.name));
+  const title = `${d.title} · Scout`;
+  if (teams.length < 2) {
+    app.innerHTML = `<h2 class="section-title">${esc(title)}</h2><p class="muted center">The draw isn't out yet.</p>`;
+    return;
+  }
+  const upcoming = upcomingGames(fixtures.data, fixtures.includes);
+  const valid = (id) => teams.some((t) => t.id === id);
+  if (!valid(idA) || !valid(idB) || idA === idB) {
+    // The live or next game, else the two pool leaders.
+    const leaders = d.pools.map((p) => p.rows[0]?.teamId).filter(valid);
+    const pick = upcoming[0]?.teams.map((t) => t.id) ?? leaders.slice(0, 2);
+    [idA, idB] = pick.length === 2 ? pick : [teams[0].id, teams[1].id];
+  }
+  const a = teams.find((t) => t.id === idA);
+  const b = teams.find((t) => t.id === idB);
+
+  const teamStats = d.totals.teams.data;
+  const players = playerSeasonRows(d.totals.players.data, d.totals.players.includes);
+  const gp = Object.fromEntries(teamStats.map((t) => [t.entityId, t.statistics.games]));
+  const h2h = meetings(fixtures.data, fixtures.includes, idA, idB);
+  const lastMeeting = h2h.played[0] ?? null;
+  const lastGame = lastMeeting ? d.games[lastMeeting.id] ?? null : null;
+  const comparison = teamComparison(teamStats, idA, idB);
+  const leadersA = teamLeaders(players, idA);
+  const leadersB = teamLeaders(players, idB);
+  const close = { [idA]: closeGames(fixtures.data, idA), [idB]: closeGames(fixtures.data, idB) };
+  const streaks = { [idA]: currentStreak(fixtures.data, fixtures.includes, idA), [idB]: currentStreak(fixtures.data, fixtures.includes, idB) };
+  const poolA = poolOf(d.pools, idA);
+  const poolB = poolOf(d.pools, idB);
+  const common = commonOpponents(fixtures.data, fixtures.includes, idA, idB);
+  const played = (gp[idA] ?? 0) + (gp[idB] ?? 0) > 0;
+  const notes = played ? [
+    ...tournamentNotes({ a, b, gp, poolA, poolB, next: h2h.next, common, players }),
+    // The league notes say "this season"; here it's the tournament.
+    ...refereeNotes({ a, b, comparison, close, streaks, lastMeeting, lastGame, leadersA, leadersB })
+      .map((x) => ({ ...x, text: x.text.replace(/\bthis season\b/g, 'this tournament') })),
+  ] : [];
+  const breakdown = lastGame ? matchupBreakdown(lastGame, teamStats, players) : null;
+
+  const option = (t, sel) => `<option value="${esc(t.id)}" ${t.id === sel ? 'selected' : ''}>${esc(t.name)}</option>`;
+  const teamHead = (t, pool) => {
+    const form = recentGames(fixtures.data, fixtures.includes, t.id, Infinity).map((g) => (g.won ? 'W' : 'L')).reverse().join('');
+    return `
+      <div class="scout-team">
+        ${logo(t, 'scout-logo')}
+        <div class="scout-team-name">${esc(t.name)}</div>
+        ${pool ? `<div class="muted small">${pool.position && pool.wins + pool.losses ? `${ordinal(pool.position)} in ` : ''}${esc(pool.label)} · <span class="rec">${pool.wins}–${pool.losses}</span></div>` : ''}
+        ${form ? `<div class="scout-form" title="Tournament results, oldest to newest">${formPills(form)}</div>` : ''}
+      </div>`;
+  };
+  const n = h2h.next;
+  const scoreOf = (g, t) => g.teams.find((x) => x.id === t.id)?.score ?? 0;
+  const stage = (g) => (g.type === 'FINAL' ? 'Finals' : poolA?.label ?? 'Pool game');
+  const nextInfo = !n ? '<div class="muted small">No game between these teams scheduled</div>'
+    : n.state === 'live' ? `<div><span class="badge live">LIVE</span></div><div class="strong">${scoreOf(n, a)}–${scoreOf(n, b)}</div><div class="muted small">${esc(n.venue)} · ${esc(stage(n))}</div>`
+      : `<div class="small">Next meeting</div><div>${esc(formatDate(n.start))}</div><div class="muted small">${esc(n.venue)} · ${esc(stage(n))}</div>`;
+  const result = (gs) => `<td class="${gs[0].won ? 'w' : 'l'}">${gs.map((g) => `${g.won ? 'W' : 'L'} ${g.scoreFor}–${g.scoreAgainst}`).join(', ')}</td>`;
+  const meetingCards = [...h2h.played, ...(n?.state === 'live' ? [n] : [])];
+
+  app.innerHTML = `
+    ${tournamentNotices(d)}
+    <div class="page-head">
+      <h2 class="section-title">${esc(title)}</h2>
+      <div class="scout-pickers">
+        <select id="scout-a" aria-label="Team A">${teams.map((t) => option(t, idA)).join('')}</select>
+        <span class="muted">vs</span>
+        <select id="scout-b" aria-label="Team B">${teams.map((t) => option(t, idB)).join('')}</select>
+      </div>
+    </div>
+    ${upcoming.length ? `
+      <div class="quick-picks"><span class="muted small">Live &amp; next:</span>
+        ${upcoming.map((g) => `<a href="#/t/scout/${esc(g.teams[0].id)}/${esc(g.teams[1].id)}">${g.state === 'live' ? '<span class="badge live">LIVE</span> ' : ''}${esc(g.teams[0].short || g.teams[0].name)} v ${esc(g.teams[1].short || g.teams[1].name)} <span class="muted">${esc(g.state === 'live' ? g.venue : `${shortDate(g.start)} ${timeOf(g.start)}`)}</span></a>`).join('')}
+      </div>` : ''}
+
+    <section class="panel scout-head">
+      ${teamHead(a, poolA)}
+      <div class="scout-mid"><div class="vs">VS</div><div class="scout-next">${nextInfo}</div></div>
+      ${teamHead(b, poolB)}
+    </section>
+
+    ${played ? '' : '<p class="notice">No games finished yet: the report fills in as results come in.</p>'}
+    ${notes.length ? `
+    <section class="panel">
+      <h3>Referee notes</h3>
+      <ul class="notes">${notes.map((x) => `<li class="${x.tone}">${esc(x.text)}</li>`).join('')}</ul>
+    </section>` : ''}
+
+    ${comparison.length ? `
+    <section class="panel">
+      <h3>Tournament averages <span class="muted small">per game, finished games · small number = rank of ${comparison[0].teams} · fouls drawn counted from the play-by-play</span></h3>
+      <div class="table-wrap"><table class="data compare">
+        <thead><tr><th class="left">Stat</th><th>${esc(a.name)}</th><th>${esc(b.name)}</th></tr></thead>
+        <tbody>${comparison.map((m) => {
+          const better = m.a === m.b || m.a === null || m.b === null ? 0 : (m.a > m.b ? 1 : -1) * (m.low ? -1 : 1);
+          return `<tr class="${m.ref ? 'ref' : ''}">
+            <td class="left">${esc(m.label)}${m.ref ? ' <span class="ref-dot" title="Referee-relevant">●</span>' : ''}</td>
+            <td class="${!m.ref && better > 0 ? 'strong' : ''}">${metricVal(m, m.a)} <span class="rank">${m.rankA ? ordinal(m.rankA) : ''}</span></td>
+            <td class="${!m.ref && better < 0 ? 'strong' : ''}">${metricVal(m, m.b)} <span class="rank">${m.rankB ? ordinal(m.rankB) : ''}</span></td>
+          </tr>`;
+        }).join('')}</tbody>
+      </table></div>
+    </section>` : ''}
+
+    ${players.length ? `
+    <section class="scout-grid">
+      ${[[a, leadersA], [b, leadersB]].map(([t, L]) => `
+        <div class="panel">
+          <h3>${logo(t, 'tiny-logo')}${esc(t.name)}: key players</h3>
+          ${LEADER_CATEGORIES.map((c) => leaderTable(c, L[c.key])).join('') || '<p class="muted">No games yet.</p>'}
+        </div>`).join('')}
+    </section>` : ''}
+
+    <section class="panel">
+      <h3>Common opponents <span class="muted small">how each did against teams they've both played</span></h3>
+      ${common.length ? `<table class="mini common">
+        <thead><tr><th class="left">Opponent</th><th>${esc(a.short || a.name)}</th><th>${esc(b.short || b.name)}</th></tr></thead>
+        <tbody>${common.map((c) => `<tr><td class="left">${esc(c.opponent.name)}</td>${result(c.a)}${result(c.b)}</tr>`).join('')}</tbody>
+      </table>` : '<p class="muted">No common opponents yet.</p>'}
+    </section>
+
+    <section class="panel">
+      <h3>Head to head</h3>
+      ${meetingCards.length ? `<div class="cards">${meetingCards.map((g) => card(g, '#/t/game/')).join('')}</div>` : '<p class="muted">They haven\'t met yet this tournament.</p>'}
+      ${breakdown ? lastMeetingHtml(lastMeeting, breakdown, 'tournament') : ''}
+    </section>
+
+    <section class="scout-grid">
+      ${[a, b].map((t) => `
+        <div class="panel">
+          <h3>${logo(t, 'tiny-logo')}${esc(t.name)}: games so far</h3>
+          ${recentHtml(recentGames(fixtures.data, fixtures.includes, t.id, Infinity), '#/t/game/')}
+          ${close[t.id].played ? `<p class="muted small">${close[t.id].close} of ${close[t.id].played} games decided by 5 or fewer.</p>` : ''}
+        </div>`).join('')}
+    </section>`;
+
+  const go = () => { location.hash = `#/t/scout/${document.getElementById('scout-a').value}/${document.getElementById('scout-b').value}`; };
+  document.getElementById('scout-a').addEventListener('change', go);
+  document.getElementById('scout-b').addEventListener('change', go);
+}
+
+async function routeTournament(token) {
+  setMode('tournament');
+  const [, , page = 'scout', ...rest] = location.hash.split('/');
+  document.querySelectorAll('.tabs a').forEach((a) => a.classList.toggle('active', a.dataset.page === page));
+  pickers.hidden = page === 'game';
+  window.scrollTo(0, 0);
+  loading('Loading tournament…');
+  try {
+    const d = await getTournamentDivision(currentTournament(), currentDivision(), nowUtc());
+    if (token !== renderToken) return;
+    if (page === 'schedule') renderTournamentSchedule(d, rest[0]);
+    else if (page === 'game') renderTournamentGame(d, rest[0]);
+    else if (page === 'pools') renderTournamentPools(d);
+    else if (page === 'stats') renderTournamentStats(d);
+    else renderTournamentScout(d, rest[0], rest[1]);
+  } catch (err) {
+    if (token === renderToken) showError(err);
+  }
 }
 
 // ---------- Routing ----------
@@ -634,6 +975,8 @@ function currentPage() {
 
 async function route() {
   const token = ++renderToken;
+  if (isTournamentHash()) return routeTournament(token);
+  setMode('league');
   const gameId = /^#\/game\/([\w-]+)/.exec(location.hash)?.[1];
   const page = gameId ? null : currentPage();
   // Page-specific URL bits: the round for results, the two team ids for scout.
@@ -699,5 +1042,36 @@ seasonPicker.addEventListener('change', () => {
   state.statsTeam = 'all';
   rerouteForNewSeason();
 });
+// Tournament pickers + the League/Tournament switch.
+tourPicker.innerHTML = TOURNAMENTS.map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('');
+tourPicker.value = TOURNAMENTS.some((t) => t.id === stored(TOUR_KEY)) ? stored(TOUR_KEY) : TOURNAMENTS[0].id;
+fillDivisions();
+setTournamentProgress((done, total) => {
+  const msg = app.querySelector('.loading-msg');
+  if (msg) msg.textContent = `Loading ${total} box scores: ${done}/${total} (finished games are saved after the first time)`;
+});
+// A new tournament/division has different games and teams: keep the page, drop its day/teams.
+function rerouteForNewDivision() {
+  state.statsTeam = 'all';
+  const page = location.hash.split('/')[2];
+  const base = `#/t/${page && page !== 'game' ? page : 'scout'}`;
+  if (location.hash !== base) location.hash = base;
+  else route();
+}
+tourPicker.addEventListener('change', () => {
+  store(TOUR_KEY, tourPicker.value);
+  fillDivisions();
+  rerouteForNewDivision();
+});
+divPicker.addEventListener('change', () => {
+  store(divKey(currentTournament().id), divPicker.value);
+  rerouteForNewDivision();
+});
+document.querySelectorAll('.mode button').forEach((b) => b.addEventListener('click', () => {
+  if (b.dataset.mode !== mode) location.hash = b.dataset.mode === 'tournament' ? '#/t/scout' : '#/scout';
+}));
+// Opening the app with no page picks up the mode it was last in.
+if (!location.hash && stored(MODE_KEY) === 'tournament') history.replaceState(null, '', '#/t/scout');
+
 window.addEventListener('hashchange', route);
 route();

@@ -1,0 +1,642 @@
+<!doctype html>
+<html>
+    <head>
+        <link rel="stylesheet" href="https://hosted.dcd.shared.geniussports.com/css/hs-style.css?v=4.0">
+        <link rel="stylesheet" type="text/css" href="https://hosted.dcd.shared.geniussports.com/css/footable.bootstrap.min.css" media="screen">
+        <link rel="stylesheet" href="//maxcdn.bootstrapcdn.com/font-awesome/4.7.0/css/font-awesome.min.css">
+        <link rel="stylesheet" type="text/css" href="https://hosted.dcd.shared.geniussports.com/css/print.css" media="print">
+        <!-- <link rel="stylesheet" type="text/css" href="https://hosted.dcd.shared.geniussports.com/css/theme.css" media="screen"> -->
+        <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+        <meta name="keywords" content="">
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+        <script src="//code.jquery.com/jquery-3.2.1.min.js"></script>
+        <script src="https://hosted.dcd.shared.geniussports.com/js/footable.min.js"></script>
+
+        <!-- footable decimal number formatter -->
+        <script>
+            function formatter(valueOrElement){
+                if (FooTable.is.jq(valueOrElement)) {
+                    return valueOrElement.data('value') || valueOrElement.text();
+                }
+
+                if (FooTable.is.defined(valueOrElement) && valueOrElement != null){
+                    return valueOrElement+'';
+                }
+
+                return null;
+            }
+        </script>
+
+        <script type="text/javascript">
+            var mobileScreen = 0;
+            if(jQuery(window).width() < 991)  {
+                mobileScreen = 1;
+            }
+        </script>
+
+        <script src="https://hosted.dcd.shared.geniussports.com/js/hosted.js?v=4.0"></script>
+        <script src="https://hosted.dcd.shared.geniussports.com/js/toggleclasses.js"></script>
+        <!-- Language en -->
+        <style>
+            .page-nav, .table-wrap th, .template-wrap th,.leader-first .ld-info{background:#FF5500;}
+            .match-details-wrap, .table-wrap th, .template-wrap th,.leader-first .ld-info, .match-venue a{color:#FFFFFF}
+            .match-header .name a,
+            .match-wrap .sched-teams .team-name span,
+            .playerblock a,
+            .teams-list-page .team-link a,
+            .template-wrap a,
+            .table-wrap a,
+            .template-wrap a.teamnames,
+            .template-wrap table a, 
+            .alphabet li a {
+                color:#3F2461}
+            /* body {
+
+ margin: O;
+background-color: #eeeeee;
+background-image:url(https://i.imgur.com/rX9xIBd.png);
+background-size: 100%;
+}*/
+body {
+margin: 0;
+
+ background-color: #ffff;
+
+ background-size: 100%;
+
+}
+        </style>
+        <title></title>
+        <link rel="canonical" href="https://geniussports.com"/>
+        <meta name="robots" content="noindex" />
+    </head>
+    <body dir="ltr" class = "_user_754 _comp_49109 ltr  ">
+        <div class="hs-page hs-container" id="hs-container">
+                        <div class="leagueHeader hs-container">
+                                            <img src="https://images.statsengine.playbyplay.api.geniussports.com/fd1a27daac89befd12b1cebdaacd330aS1.jpg" alt="U16 Women"/>
+                                        <h1>Basketball Australia - NF</h1>
+                    <h3>U16 Women</h3>
+            </div>
+                                    <div class="language-chooser hs-container">
+                <div class="lang-select">
+<select name = "chooselanguage" id = "languageChooser">
+    <option value = "https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/49109/standings"  SELECTED  >English</option>
+</select>
+</div>
+            </div> 
+            <a href="#" onClick="printElem('hs-container','https://hosted.dcd.shared.geniussports.com'); return false" class="print-link"><img src="https://hosted.dcd.shared.geniussports.com/images/print-icon.png" alt="Print" id="print-button" /></a>
+            
+            
+                            <div class="hs-page-nav hs-navbar">
+                    <div id ="hs-navigation">
+    <div class="hs-navbar-container">
+        <label for="menu-drop" class="toggle-menu">
+            <span class="hs-hamburger"></span>Menu        </label>
+        <input type="checkbox" id="menu-drop" />
+        <ul class="hs-nav hs-navbar-nav">
+                                <li><a href = "https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/49109/schedule?" class = "">Schedule</a></li>
+                                        <li><a href = "https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/49109/standings?" class = " activeitem ">Standings</a></li>
+                                        <li><a href = "https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/49109/leaders?" class = "">Leaders</a></li>
+                                            <li><a href = "https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/49109/statistics/team?" class = "">Statistics</a></li>
+                                        <li><a href = "https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/49109/teams?" class = "standings">Teams</a></li>
+                            <li><a href = "https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/49109/players?" class = "">Players</a></li>
+                </ul>
+    </div>
+</div>
+                </div>
+            
+            <div class="selector-wrap">
+                <div class="hs-container noresize">
+                    <div class="comp-selector">
+                                                                    <select name = "leagueId" id = "leagueChooser">
+            <option value = "585" >BA National Teams (Historical)</option>
+            <option value = "632" >Basketball Australia - NF</option>
+        </select>
+                        <select name = "compId" id = "competitionChooser">
+                                     <option value = "https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/40831/standings"  >AUS v NZL TransTasman 2025 Men</option>
+                                <option value = "https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/40832/standings"  >AUS v NZL TransTasman 2025 Women</option>
+                                <option value = "https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/41716/standings"  >Boomers vs Colorado</option>
+                                <option value = "https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/50314/standings"  >Foot Locker School Championships Men</option>
+                                <option value = "https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/50315/standings"  >Foot Locker School Championships Women</option>
+                                <option value = "https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/38611/standings"  >Ford Ball&#039;in 24 - Men</option>
+                                <option value = "https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/38735/standings"  >Ford Ball&#039;in 24 - Men 3x3</option>
+                                <option value = "https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/38612/standings"  >Ford Ball&#039;in 24 - Women</option>
+                                <option value = "https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/38610/standings"  >Ford Ball&#039;in 24 - Women&#039;s Wheelchair</option>
+                                <option value = "https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/38736/standings"  >Ford Ball&#039;in 24 - Women 3x3</option>
+                                <option value = "https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/38564/standings"  >Ford Ballin&#039;24 - Men&#039;s Wheelchair</option>
+                                <option value = "https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/49066/standings"  >U16 Men</option>
+                                <option value = "https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/49109/standings"  SELECTED  >U16 Women</option>
+                                <option value = "https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/35381/standings"  >Wheelchair Leagues Tournament</option>
+                                <option value = "https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/35382/standings"  >Women Wheelchair Leagues Tournament</option>
+                </select>
+        
+<script>
+    jQuery(document).ready(function() {
+        var compdata = [];
+                var compId = '40831';
+        var compPathPart = '';
+        if (compId == 0){
+            compdata.push(['','','','','']);
+            compdata.push(['https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/all/standings','AUS v NZL TransTasman 2025 Men', 585, '2025', 40831]);
+        } else {
+            compdata.push(['https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/40831/standings','AUS v NZL TransTasman 2025 Men', 585, '2025', 40831]);
+        }
+                var compId = '40832';
+        var compPathPart = '';
+        if (compId == 0){
+            compdata.push(['','','','','']);
+            compdata.push(['https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/all/standings','AUS v NZL TransTasman 2025 Women', 585, '2025', 40832]);
+        } else {
+            compdata.push(['https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/40832/standings','AUS v NZL TransTasman 2025 Women', 585, '2025', 40832]);
+        }
+                var compId = '41716';
+        var compPathPart = '';
+        if (compId == 0){
+            compdata.push(['','','','','']);
+            compdata.push(['https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/all/standings','Boomers vs Colorado', 585, '2025', 41716]);
+        } else {
+            compdata.push(['https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/41716/standings','Boomers vs Colorado', 585, '2025', 41716]);
+        }
+                var compId = '50314';
+        var compPathPart = '';
+        if (compId == 0){
+            compdata.push(['','','','','']);
+            compdata.push(['https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/all/standings','Foot Locker School Championships Men', 632, '2026', 50314]);
+        } else {
+            compdata.push(['https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/50314/standings','Foot Locker School Championships Men', 632, '2026', 50314]);
+        }
+                var compId = '50315';
+        var compPathPart = '';
+        if (compId == 0){
+            compdata.push(['','','','','']);
+            compdata.push(['https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/all/standings','Foot Locker School Championships Women', 632, '2026', 50315]);
+        } else {
+            compdata.push(['https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/50315/standings','Foot Locker School Championships Women', 632, '2026', 50315]);
+        }
+                var compId = '38611';
+        var compPathPart = '';
+        if (compId == 0){
+            compdata.push(['','','','','']);
+            compdata.push(['https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/all/standings','Ford Ball&#039;in 24 - Men', 585, '2024', 38611]);
+        } else {
+            compdata.push(['https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/38611/standings','Ford Ball&#039;in 24 - Men', 585, '2024', 38611]);
+        }
+                var compId = '38735';
+        var compPathPart = '';
+        if (compId == 0){
+            compdata.push(['','','','','']);
+            compdata.push(['https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/all/standings','Ford Ball&#039;in 24 - Men 3x3', 585, '2024', 38735]);
+        } else {
+            compdata.push(['https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/38735/standings','Ford Ball&#039;in 24 - Men 3x3', 585, '2024', 38735]);
+        }
+                var compId = '38612';
+        var compPathPart = '';
+        if (compId == 0){
+            compdata.push(['','','','','']);
+            compdata.push(['https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/all/standings','Ford Ball&#039;in 24 - Women', 585, '2024', 38612]);
+        } else {
+            compdata.push(['https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/38612/standings','Ford Ball&#039;in 24 - Women', 585, '2024', 38612]);
+        }
+                var compId = '38610';
+        var compPathPart = '';
+        if (compId == 0){
+            compdata.push(['','','','','']);
+            compdata.push(['https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/all/standings','Ford Ball&#039;in 24 - Women&#039;s Wheelchair', 585, '2024', 38610]);
+        } else {
+            compdata.push(['https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/38610/standings','Ford Ball&#039;in 24 - Women&#039;s Wheelchair', 585, '2024', 38610]);
+        }
+                var compId = '38736';
+        var compPathPart = '';
+        if (compId == 0){
+            compdata.push(['','','','','']);
+            compdata.push(['https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/all/standings','Ford Ball&#039;in 24 - Women 3x3', 585, '2024', 38736]);
+        } else {
+            compdata.push(['https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/38736/standings','Ford Ball&#039;in 24 - Women 3x3', 585, '2024', 38736]);
+        }
+                var compId = '38564';
+        var compPathPart = '';
+        if (compId == 0){
+            compdata.push(['','','','','']);
+            compdata.push(['https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/all/standings','Ford Ballin&#039;24 - Men&#039;s Wheelchair', 585, '2024', 38564]);
+        } else {
+            compdata.push(['https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/38564/standings','Ford Ballin&#039;24 - Men&#039;s Wheelchair', 585, '2024', 38564]);
+        }
+                var compId = '49066';
+        var compPathPart = '';
+        if (compId == 0){
+            compdata.push(['','','','','']);
+            compdata.push(['https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/all/standings','U16 Men', 632, '2026', 49066]);
+        } else {
+            compdata.push(['https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/49066/standings','U16 Men', 632, '2026', 49066]);
+        }
+                var compId = '49109';
+        var compPathPart = '';
+        if (compId == 0){
+            compdata.push(['','','','','']);
+            compdata.push(['https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/all/standings','U16 Women', 632, '2026', 49109]);
+        } else {
+            compdata.push(['https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/49109/standings','U16 Women', 632, '2026', 49109]);
+        }
+                var compId = '35381';
+        var compPathPart = '';
+        if (compId == 0){
+            compdata.push(['','','','','']);
+            compdata.push(['https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/all/standings','Wheelchair Leagues Tournament', 585, '2023', 35381]);
+        } else {
+            compdata.push(['https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/35381/standings','Wheelchair Leagues Tournament', 585, '2023', 35381]);
+        }
+                var compId = '35382';
+        var compPathPart = '';
+        if (compId == 0){
+            compdata.push(['','','','','']);
+            compdata.push(['https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/all/standings','Women Wheelchair Leagues Tournament', 585, '2023', 35382]);
+        } else {
+            compdata.push(['https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/35382/standings','Women Wheelchair Leagues Tournament', 585, '2023', 35382]);
+        }
+        
+        function resetFilters() {
+            compId = 49109;
+            for(i = 0; i< compdata.length; i++) {
+                var cId = compdata[i][4];
+                if(compId == cId)   {
+                    jQuery('#yearChooser').val(compdata[i][3]);
+                    jQuery('#leagueChooser').val(compdata[i][2]);
+                }
+            }
+        }
+
+        function updateComps()  {
+            var year = jQuery('#yearChooser').val();
+            var league = jQuery('#leagueChooser').val();
+            var str = '<option value = ""></option>';
+            compId = jQuery('#competitionChooser').val() || '';
+            for(i = 0; i< compdata.length; i++) {
+                if(
+                    (!league || compdata[i][2] == league)
+                    && (!year || compdata[i][3] == year)
+                )   {
+                    selected = '';
+                    if(49109 == compdata[i][4]) {
+                        selected = 'SELECTED';
+                    }
+                    str = str + '<option value = "' + compdata[i][0] + '" ' + selected + '>' + compdata[i][1] + '</option>';
+                } else if (compdata[i][3] == 0){
+                    str = str + '<option value = "' + compdata[i][0] + '">' + compdata[i][1] + '</option>';
+                }
+            }
+            jQuery('#competitionChooser').html(str);
+        }
+        jQuery('#leagueChooser').change(function()    {
+            updateComps();
+        });
+        jQuery('#yearChooser').change(function()    {
+            updateComps();
+        });
+        jQuery('#competitionChooser').change(function()    {
+          var url = jQuery(this).val();
+          if (url) {
+                          window.location = url;
+                      }
+          return false;
+        });
+        resetFilters();
+        updateComps();
+    });
+
+</script>                                            </div>
+                </div>
+            </div>
+            <div class="hs-container noresize main-container">
+                <div class="hs-row">
+                    <div class="hs-col-full">
+                        
+<div class="template-wrap standings-widget">
+<div class="standings-widget-content">
+<h3>Standings</h3>
+
+<div id = "subcompselections" >
+            <div class = "selection-scroll" >
+        <div class = "generic-list-menu">
+                    <a href="https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/49109/standings?phaseName=Group Phase&amp;poolNumber=2&amp;" class = "menuoption  currentoption ">Group A</a>
+                    <a href="https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/49109/standings?phaseName=Group Phase&amp;poolNumber=1&amp;" class = "menuoption ">Group B</a>
+                            </div>
+    </div>
+        
+                        
+                                                                                                <div class = "selectionblock-rounds matchDisplaySelector">
+            <h4>U16 Women - 
+                                      0
+                            </h4>
+        </div>        
+    </div>
+<script>
+jQuery(document).ready(function() {
+    jQuery("#round-wrap, .roundlist").hover(
+        function () {
+            jQuery(".roundlist").show();
+        },
+        function () {
+            jQuery(".roundlist").hide();
+        }
+    );
+});
+</script>
+
+        <div class = "dblock" id = "BLOCK_STANDINGS_1" data-blockname = "Standings">
+<div class="table-wrap">
+<table class="tableClass standings">
+<thead>
+    <tr>
+        <th data-type="number">Position</th>
+        <th class="team-name" data-type="html" data-sort-use="text">Team</th>
+                                                                                                            <th title = "Points" class="STANDINGS_standingPoints" >Pts</th>
+                                                                                                            <th title = "Won" class="STANDINGS_won" >W</th>
+                                                                                                            <th title = "Lost" class="STANDINGS_lost" >L</th>
+                                                                                                            <th title = "Scored For" class="STANDINGS_scoredFor" >For</th>
+                                                                                                            <th title = "Scored Against" class="STANDINGS_scoredAgainst" >Agst</th>
+                                                                                                            <th title = "Score Difference" class="STANDINGS_pointsDiff" >GD</th>
+            </tr>      
+</thead>
+<tbody>
+    
+<tr class="standings_team_199506">
+    <td>1</td>
+        <td class="team-name"><a href = "https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/49109/team/199506?"><span class="team-name-full">Victoria Metro</span><span class="team-name-code">VIM</span><span class='liveStandingsIndicator'></span></a></td>
+
+                                                        
+                            <td class="STANDINGS_standingPoints">10</td>
+                                                                    
+                            <td class="STANDINGS_won">5</td>
+                                                                    
+                            <td class="STANDINGS_lost">0</td>
+                                                                    
+                            <td class="STANDINGS_scoredFor">473</td>
+                                                                    
+                            <td class="STANDINGS_scoredAgainst">222</td>
+                                                                    
+                            <td class="STANDINGS_pointsDiff">251</td>
+                </tr>
+
+<tr class="standings_team_199503">
+    <td>2</td>
+        <td class="team-name"><a href = "https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/49109/team/199503?"><span class="team-name-full">Queensland South</span><span class="team-name-code">QLS</span><span class='liveStandingsIndicator'></span></a></td>
+
+                                                        
+                            <td class="STANDINGS_standingPoints">8</td>
+                                                                    
+                            <td class="STANDINGS_won">3</td>
+                                                                    
+                            <td class="STANDINGS_lost">2</td>
+                                                                    
+                            <td class="STANDINGS_scoredFor">341</td>
+                                                                    
+                            <td class="STANDINGS_scoredAgainst">341</td>
+                                                                    
+                            <td class="STANDINGS_pointsDiff">0</td>
+                </tr>
+
+<tr class="standings_team_199510">
+    <td>3</td>
+        <td class="team-name"><a href = "https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/49109/team/199510?"><span class="team-name-full">South Australia Country</span><span class="team-name-code">SAC</span><span class='liveStandingsIndicator'></span></a></td>
+
+                                                        
+                            <td class="STANDINGS_standingPoints">8</td>
+                                                                    
+                            <td class="STANDINGS_won">3</td>
+                                                                    
+                            <td class="STANDINGS_lost">2</td>
+                                                                    
+                            <td class="STANDINGS_scoredFor">354</td>
+                                                                    
+                            <td class="STANDINGS_scoredAgainst">352</td>
+                                                                    
+                            <td class="STANDINGS_pointsDiff">2</td>
+                </tr>
+
+<tr class="standings_team_199505">
+    <td>4</td>
+        <td class="team-name"><a href = "https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/49109/team/199505?"><span class="team-name-full">Tasmania</span><span class="team-name-code">TAS</span><span class='liveStandingsIndicator'></span></a></td>
+
+                                                        
+                            <td class="STANDINGS_standingPoints">8</td>
+                                                                    
+                            <td class="STANDINGS_won">3</td>
+                                                                    
+                            <td class="STANDINGS_lost">2</td>
+                                                                    
+                            <td class="STANDINGS_scoredFor">385</td>
+                                                                    
+                            <td class="STANDINGS_scoredAgainst">389</td>
+                                                                    
+                            <td class="STANDINGS_pointsDiff">-4</td>
+                </tr>
+
+<tr class="standings_team_199507">
+    <td>5</td>
+        <td class="team-name"><a href = "https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/49109/team/199507?"><span class="team-name-full">New South Wales Country</span><span class="team-name-code">NSC</span><span class='liveStandingsIndicator'></span></a></td>
+
+                                                        
+                            <td class="STANDINGS_standingPoints">6</td>
+                                                                    
+                            <td class="STANDINGS_won">1</td>
+                                                                    
+                            <td class="STANDINGS_lost">4</td>
+                                                                    
+                            <td class="STANDINGS_scoredFor">281</td>
+                                                                    
+                            <td class="STANDINGS_scoredAgainst">356</td>
+                                                                    
+                            <td class="STANDINGS_pointsDiff">-75</td>
+                </tr>
+
+<tr class="standings_team_199509">
+    <td>6</td>
+        <td class="team-name"><a href = "https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/49109/team/199509?"><span class="team-name-full">Western Australia Country</span><span class="team-name-code">WAC</span><span class='liveStandingsIndicator'></span></a></td>
+
+                                                        
+                            <td class="STANDINGS_standingPoints">5</td>
+                                                                    
+                            <td class="STANDINGS_won">0</td>
+                                                                    
+                            <td class="STANDINGS_lost">5</td>
+                                                                    
+                            <td class="STANDINGS_scoredFor">247</td>
+                                                                    
+                            <td class="STANDINGS_scoredAgainst">421</td>
+                                                                    
+                            <td class="STANDINGS_pointsDiff">-174</td>
+                </tr>
+</tbody>
+
+</table>
+</div>
+</div>
+
+
+ 
+        <div class = "dblock" id = "BLOCK_STANDINGS_2" data-blockname = "Standings"><div class="table-wrap">
+<table class="tableClass standings">
+<thead>
+    <tr>
+        <th data-type="number">Position</th>
+        <th class="team-name" data-type="html" data-sort-use="text">Team</th>
+                                                                                                            <th title = "Games Played" class="STANDINGS_played" >GP</th>
+                                                                                                            <th title = "Percent Won" class="STANDINGS_percentageWon" >%won</th>
+                                                                                                            <th title = "Last 5" class="STANDINGS_last5" >L5</th>
+                                                                                                            <th title = "Streak" class="STANDINGS_streak" >Str</th>
+            </tr>      
+</thead>
+<tbody>
+<tr class="standings_team_199506">
+    <td>1</td>
+    
+        <td class="team-name"><a href = "https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/49109/team/199506?"><span class="team-name-full">Victoria Metro</span><span class="team-name-code">VIM</span><span class='liveStandingsIndicator'></span></a></td>
+
+                                                        
+                    <td class="STANDINGS_played">5</td>
+                                                                    <td class="STANDINGS_percentageWon">100</td>
+                                        <td class="STANDINGS_last5 split">
+                                    <span class="W">W</span>
+                            <span class="W">W</span>
+                            <span class="W">W</span>
+                            <span class="W">W</span>
+                            <span class="W">W</span>
+                            </td>
+                                                                
+                    <td class="STANDINGS_streak">5</td>
+            </tr>
+<tr class="standings_team_199503">
+    <td>2</td>
+    
+        <td class="team-name"><a href = "https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/49109/team/199503?"><span class="team-name-full">Queensland South</span><span class="team-name-code">QLS</span><span class='liveStandingsIndicator'></span></a></td>
+
+                                                        
+                    <td class="STANDINGS_played">5</td>
+                                                                    <td class="STANDINGS_percentageWon">60</td>
+                                        <td class="STANDINGS_last5 split">
+                                    <span class="W">W</span>
+                            <span class="W">W</span>
+                            <span class="L">L</span>
+                            <span class="W">W</span>
+                            <span class="L">L</span>
+                            </td>
+                                                                
+                    <td class="STANDINGS_streak">-1</td>
+            </tr>
+<tr class="standings_team_199510">
+    <td>3</td>
+    
+        <td class="team-name"><a href = "https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/49109/team/199510?"><span class="team-name-full">South Australia Country</span><span class="team-name-code">SAC</span><span class='liveStandingsIndicator'></span></a></td>
+
+                                                        
+                    <td class="STANDINGS_played">5</td>
+                                                                    <td class="STANDINGS_percentageWon">60</td>
+                                        <td class="STANDINGS_last5 split">
+                                    <span class="W">W</span>
+                            <span class="L">L</span>
+                            <span class="W">W</span>
+                            <span class="L">L</span>
+                            <span class="W">W</span>
+                            </td>
+                                                                
+                    <td class="STANDINGS_streak">1</td>
+            </tr>
+<tr class="standings_team_199505">
+    <td>4</td>
+    
+        <td class="team-name"><a href = "https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/49109/team/199505?"><span class="team-name-full">Tasmania</span><span class="team-name-code">TAS</span><span class='liveStandingsIndicator'></span></a></td>
+
+                                                        
+                    <td class="STANDINGS_played">5</td>
+                                                                    <td class="STANDINGS_percentageWon">60</td>
+                                        <td class="STANDINGS_last5 split">
+                                    <span class="L">L</span>
+                            <span class="L">L</span>
+                            <span class="W">W</span>
+                            <span class="W">W</span>
+                            <span class="W">W</span>
+                            </td>
+                                                                
+                    <td class="STANDINGS_streak">3</td>
+            </tr>
+<tr class="standings_team_199507">
+    <td>5</td>
+    
+        <td class="team-name"><a href = "https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/49109/team/199507?"><span class="team-name-full">New South Wales Country</span><span class="team-name-code">NSC</span><span class='liveStandingsIndicator'></span></a></td>
+
+                                                        
+                    <td class="STANDINGS_played">5</td>
+                                                                    <td class="STANDINGS_percentageWon">20</td>
+                                        <td class="STANDINGS_last5 split">
+                                    <span class="L">L</span>
+                            <span class="W">W</span>
+                            <span class="L">L</span>
+                            <span class="L">L</span>
+                            <span class="L">L</span>
+                            </td>
+                                                                
+                    <td class="STANDINGS_streak">-3</td>
+            </tr>
+<tr class="standings_team_199509">
+    <td>6</td>
+    
+        <td class="team-name"><a href = "https://hosted.dcd.shared.geniussports.com/AUSBA/en/competition/49109/team/199509?"><span class="team-name-full">Western Australia Country</span><span class="team-name-code">WAC</span><span class='liveStandingsIndicator'></span></a></td>
+
+                                                        
+                    <td class="STANDINGS_played">5</td>
+                                                                    <td class="STANDINGS_percentageWon">0</td>
+                                        <td class="STANDINGS_last5 split">
+                                    <span class="L">L</span>
+                            <span class="L">L</span>
+                            <span class="L">L</span>
+                            <span class="L">L</span>
+                            <span class="L">L</span>
+                            </td>
+                                                                
+                    <td class="STANDINGS_streak">-5</td>
+            </tr>
+</tbody>
+
+</table>
+</div>
+</div>
+
+</div>
+</div>
+                    </div>
+                </div>
+            </div>
+            <script type="text/javascript">
+                jQuery('table.footable').each(function (index, value) {
+                    if(!jQuery(this).is('[class*="footable-done"]')) {
+                        jQuery(this).addClass('footable-done');
+                        var table = jQuery(this);
+                        jQuery(this).footable({
+                           "sorting": {
+                               "enabled": true
+                           },
+                           'on': {
+                               'postinit.ft.table': function (e, ft) {
+                                   jQuery(this).show();
+                               }
+                           },
+                       });
+                    }
+                });
+
+                var popupMessage = "Popup Blocker is enabled - Please add this site to your exception list in order to print";
+            </script>
+            
+                                        <script>
+                    jQuery(document).ready(function() {
+                        validateSetup(2,['hosted.dcd.shared.geniussports.com','Australia.basketball','sitl.web.geniussports.com','competitions.basketball'],'/AUSBA/en/invalidreferrer');
+                    });
+                </script>
+            
+            
+            <script src="https://zz.connextra.com/dcs/tagController/tag/4cd48cd7dd8d/Hosted_Solutions" async defer></script>
+        </div>
+    </body>
+</html>
+

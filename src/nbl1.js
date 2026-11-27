@@ -240,8 +240,16 @@ const secs = (iso) => {
   return m ? Number(m[1] ?? 0) * 60 + Number(m[2] ?? 0) : 0;
 };
 
+// Only some sources record these (tournaments via src/genius.js do, NBL1 doesn't). They're summed only
+// when present, so a source without them keeps them undefined and the UI shows "–" rather than 0.
+const OPTIONAL_KEYS = [
+  'foulsDrawn', 'foulsUnsportsmanlike', 'foulsDisqualifying', 'foulsCoachTechnical', 'foulsBenchTechnical', 'foulsCoachDisqualifying',
+  'reboundsTeamOffensive', 'reboundsTeamDefensive', 'reboundsTeamTotal', 'turnoversTeam',
+];
+
 function addInto(target, stats) {
   for (const k of SUM_KEYS) target[k] = (target[k] ?? 0) + (stats[k] ?? 0);
+  for (const k of OPTIONAL_KEYS) if (stats[k] !== undefined && stats[k] !== null) target[k] = (target[k] ?? 0) + stats[k];
 }
 
 // games: list of gameFromMatch() results for finished games. Returns Synergy-shaped
@@ -258,17 +266,19 @@ export function seasonTotals(games) {
     for (const p of g.people.data) {
       if (!p.participated) continue;
       const key = `${p.personId}:${p.entityId}`;
-      const row = players.get(key) ?? { personId: p.personId, entityId: p.entityId, totals: {}, games: 0, starts: 0, seconds: 0 };
+      const row = players.get(key) ?? { personId: p.personId, entityId: p.entityId, totals: {}, games: 0, starts: 0, seconds: 0, fdGames: 0 };
       addInto(row.totals, p.statistics);
       row.games += 1;
+      row.fdGames += p.statistics.foulsDrawn === undefined ? 0 : 1;
       row.starts += p.starter ? 1 : 0;
       row.seconds += secs(p.statistics.minutes);
       players.set(key, row);
     }
     for (const t of g.teams.data) {
-      const row = teams.get(t.entityId) ?? { entityId: t.entityId, totals: {}, games: 0, pointsAgainst: 0 };
+      const row = teams.get(t.entityId) ?? { entityId: t.entityId, totals: {}, games: 0, pointsAgainst: 0, fdGames: 0 };
       addInto(row.totals, t.statistics);
       row.games += 1;
+      row.fdGames += t.statistics.foulsDrawn === undefined ? 0 : 1;
       row.pointsAgainst += t.statistics.pointsAgainst ?? 0;
       teams.set(t.entityId, row);
     }
@@ -298,13 +308,18 @@ export function seasonTotals(games) {
         freeThrowsAttemptedPerGame: perGame(t.freeThrowsAttempted, r.games),
         pointsThreeMadePerGame: perGame(t.pointsThreeMade, r.games),
         pointsThreeAttemptedPerGame: perGame(t.pointsThreeAttempted, r.games),
+        // Only games that recorded fouls drawn count towards its average (a tournament game can lack them).
+        ...(t.foulsDrawn === undefined ? {} : { foulsDrawnPerGame: perGame(t.foulsDrawn, r.fdGames) }),
       },
     };
   });
-  const teamData = [...teams.values()].map((r) => ({
-    entityId: r.entityId,
-    statistics: { ...r.totals, games: r.games, pointsAgainst: r.pointsAgainst },
-  }));
+  const teamData = [...teams.values()].map((r) => {
+    const statistics = { ...r.totals, games: r.games, pointsAgainst: r.pointsAgainst };
+    // The comparison divides by games, so scale fouls drawn up when some games didn't record them:
+    // its per-game figure is then the average over the games that did.
+    if (statistics.foulsDrawn !== undefined && r.fdGames && r.fdGames < r.games) statistics.foulsDrawn *= r.games / r.fdGames;
+    return { entityId: r.entityId, statistics };
+  });
   return {
     players: { data: playerData, includes: { resources: { persons, entities } } },
     teams: { data: teamData, includes: { resources: { entities } } },

@@ -152,7 +152,7 @@ function statCells(s, { plusMinus = true } = {}) {
     s.assists, s.steals, s.blocks, s.turnovers,
     // The BV widget's PF column is every foul (personal + technical + offensive...), i.e. foulsTotal.
     s.foulsTotal,
-    plusMinus ? s.plusMinus : '',
+    plusMinus ? s.plusMinus ?? '–' : '', // tournaments (Genius) don't record +/-
     s.efficiency,
   ].map((v) => v ?? 0);
 }
@@ -289,6 +289,7 @@ export function playerSeasonRows(stats, includes) {
         name: lookup(includes, 'persons', p.personId)?.nameFullLocal ?? 'Unknown',
         teamId: p.entityId,
         team: team?.nameFullLocal ?? '',
+        short: team?.additionalNames?.nameShortLocal ?? '',
         logo: entityLogo(team),
         gp: s.games ?? 0,
         gs: s.gamesStarted ?? 0,

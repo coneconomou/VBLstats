@@ -25,9 +25,15 @@
       <a href="#/scout" data-page="scout">Scout</a>
     </nav>
     <div class="pickers">
-      <select id="league" aria-label="League"></select>
-      <select id="competition" aria-label="Competition"></select>
-      <select id="season" aria-label="Season"></select>
+      <div class="mode" role="group" aria-label="Mode">
+        <button type="button" data-mode="league">League</button>
+        <button type="button" data-mode="tournament">Tournament</button>
+      </div>
+      <select id="league" class="league-only" aria-label="League"></select>
+      <select id="competition" class="league-only" aria-label="Competition"></select>
+      <select id="season" class="league-only" aria-label="Season"></select>
+      <select id="tournament" class="tournament-only" aria-label="Tournament" hidden></select>
+      <select id="division" class="tournament-only" aria-label="Division" hidden></select>
     </div>
   </header>
   <main id="app"></main>

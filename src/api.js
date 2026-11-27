@@ -12,6 +12,10 @@ import { cleanFixtures } from './stats.js';
 import {
   NBL1_COMPETITIONS, seasonsFor, fixturesFromMatches, standingsFor, gameFromMatch, seasonTotals,
 } from './nbl1.js';
+import {
+  geniusUrl, parseSchedule, parseTitle, parseStandings, parseBoxScore, parsePlayByPlay, fixturesFromSchedule, gameFromPages, localToUtc,
+} from './genius.js';
+import { completePools } from './tournament.js';
 
 const BASE = 'https://prod.services.nbl.com.au/api_cache/bbv/synergy';
 const STORE_PREFIX = 'vblstats.api.';
@@ -219,6 +223,165 @@ function nbl1Totals(seasonId) {
 
 nbl1.getSeasonPlayerStats = async (seasonId) => (await nbl1Totals(seasonId)).players;
 nbl1.getTeamSeasonStats = async (seasonId) => (await nbl1Totals(seasonId)).teams;
+
+// ---------- Tournaments (Genius Sports hosted pages, see src/genius.js) ----------
+// Straight from the browser: the pages send CORS `*`. Their CDN caches pages ~10 min, so refetching
+// more often than every 2 minutes gains nothing.
+
+const geniusMemo = new Map();
+function geniusPage(url) {
+  const hit = geniusMemo.get(url);
+  if (hit && Date.now() - hit.at < MEMO_MS) return hit.promise;
+  const promise = fetch(url)
+    .then((res) => {
+      if (!res.ok) throw new Error(`Tournament stats error ${res.status}`);
+      return res.text();
+    })
+    .catch((err) => { geniusMemo.delete(url); throw err; });
+  geniusMemo.set(url, { at: Date.now(), promise });
+  return promise;
+}
+
+// One game: finished games are saved after the first load (they never change), live ones always refetched.
+// The play-by-play (fouls drawn, quarters, starters) is only fetched once someone has played.
+async function tournamentGame(url, id, fixtures, final) {
+  if (final) {
+    const saved = readStore(`genius.game.${id}`);
+    if (saved) {
+      // The box score never changes, but take pool/final etc. from the current schedule.
+      saved.fixture.data[0] = fixtures.data.find((f) => f.fixtureId === id) ?? saved.fixture.data[0];
+      return { game: saved, played: true };
+    }
+  }
+  const box = parseBoxScore(await geniusPage(url(`match/${id}/boxscore`)));
+  const played = box.teams.some((t) => t.players.some((p) => p.sec > 0));
+  // Genius sometimes can't serve a game's play-by-play (a steady 500): keep the box score and go without
+  // fouls drawn/quarters for that game, and don't save it so it's tried again next time.
+  let pbp = null;
+  if (played) pbp = await geniusPage(url(`match/${id}/playbyplay`)).then(parsePlayByPlay).catch(() => null);
+  const game = gameFromPages(id, fixtures, box, pbp);
+  if (final && played && pbp) writeStore(`genius.game.${id}`, game);
+  return { game, played, noPlayByPlay: played && !pbp };
+}
+
+// The schedule + pools, saved so the tournament still opens (with saved games) when the network drops.
+async function tournamentOutline(url, division) {
+  try {
+    const [scheduleHtml, standingsHtml] = await Promise.all([geniusPage(url('schedule')), geniusPage(url('standings'))]);
+    const first = parseStandings(standingsHtml);
+    const q = encodeURIComponent;
+    // Each pool is its own standings page, and the plain page only lists the latest phase's pools. Once finals
+    // start that's the bracket ("Elimination", no tables) and the pool phase isn't listed, so also try the usual
+    // "Group Phase". Phases with real tables are the pool games; every other game is a final.
+    const phases = [...new Set([...first.pools.map((p) => p.phase), 'Group Phase'])];
+    const pools = [];
+    const tablePhases = [];
+    for (const phase of phases) {
+      const page = phase === first.pools[0]?.phase ? first : parseStandings(await geniusPage(url(`standings?phaseName=${q(phase)}`)));
+      const mine = page.pools.filter((p) => p.phase === phase); // an unknown phase gets the plain page back
+      const tables = await Promise.all(mine.map(async (p) => ({
+        label: p.label,
+        rows: p.current ? page.rows : parseStandings(await geniusPage(url(`standings?phaseName=${q(phase)}&poolNumber=${p.number}`))).rows,
+      })));
+      const real = tables.filter((t) => t.rows.length);
+      if (real.length) { pools.push(...real); tablePhases.push(phase); }
+    }
+    if (!pools.length && !first.pools.length && first.rows.length) pools.push({ label: 'Standings', rows: first.rows });
+    const groupIds = (await Promise.all(tablePhases.map(async (phase) => parseSchedule(await geniusPage(url(`schedule?phaseName=${q(phase)}`))).map((g) => g.id)))).flat();
+    const outline = { title: parseTitle(scheduleHtml) || division.name, schedule: parseSchedule(scheduleHtml), pools, groupIds };
+    writeStore(`genius.outline.${division.id}`, outline);
+    return outline;
+  } catch (err) {
+    const saved = readStore(`genius.outline.${division.id}`);
+    if (saved) return { ...saved, stale: true };
+    throw err;
+  }
+}
+
+const tournamentMemo = new Map();
+let onTournamentProgress = null;
+export function setTournamentProgress(fn) { onTournamentProgress = fn; }
+
+// Everything the tournament pages need for one division:
+// { title, entries (schedule + startUtc/final/pool), fixtures, pools, isFinal(id), games {id: game}, totals,
+//   missing (finished games that failed), noPlayByPlay (finished games without fouls drawn), stale }
+export function getTournamentDivision(tournament, division, nowUtc) {
+  const key = division.id;
+  const hit = tournamentMemo.get(key);
+  if (hit && Date.now() - hit.at < MEMO_MS) return hit.promise;
+
+  const promise = (async () => {
+    const url = (path) => geniusUrl(tournament.account, division.id, path);
+    const outline = await tournamentOutline(url, division);
+    const groupIds = new Set(outline.groupIds);
+    const comp = { id: division.id, name: outline.title, timeZone: tournament.timeZone };
+    const fixtures = fixturesFromSchedule(outline.schedule, comp, groupIds);
+    const pools = completePools(outline.pools, fixtures);
+    const poolOfTeam = Object.fromEntries(pools.flatMap((p) => p.rows.map((r) => [r.teamId, p.label])));
+    const isFinal = (id) => groupIds.size > 0 && !groupIds.has(id);
+    const entries = outline.schedule.map((g) => ({
+      ...g,
+      startUtc: localToUtc(g.start, tournament.timeZone),
+      final: isFinal(g.id),
+      pool: isFinal(g.id) ? null : poolOfTeam[g.home?.id] ?? poolOfTeam[g.away?.id] ?? null,
+    }));
+
+    // Finished and live games, plus scheduled ones that should have started (the page can lag behind):
+    // if their box score has minutes in it, they're live.
+    const soon = (e) => e.status === 'SCHEDULED' && e.startUtc && e.startUtc <= nowUtc
+      && new Date(`${nowUtc}Z`) - new Date(`${e.startUtc}Z`) < 3 * 3600 * 1000;
+    const wanted = entries.filter((e) => e.home && e.away && (e.status === 'CONFIRMED' || e.status === 'IN_PROGRESS' || soon(e)));
+    const games = {};
+    let missing = 0;
+    let noPlayByPlay = 0;
+    let done = 0;
+    let next = 0;
+    const worker = async () => {
+      while (next < wanted.length) {
+        const e = wanted[next++];
+        try {
+          const load = () => tournamentGame(url, e.id, fixtures, e.status === 'CONFIRMED');
+          // One retry: Genius occasionally answers a single page with a 500.
+          const result = await load().catch(load);
+          const { game, played } = result;
+          if (result.noPlayByPlay && e.status === 'CONFIRMED') noPlayByPlay += 1;
+          if (played) {
+            games[e.id] = game;
+            if (e.status === 'SCHEDULED') {
+              e.status = 'IN_PROGRESS';
+              const f = fixtures.data.find((x) => x.fixtureId === e.id);
+              if (f) f.status = 'IN_PROGRESS';
+              game.fixture.data[0] = { ...game.fixture.data[0], status: 'IN_PROGRESS' };
+            }
+          }
+        } catch {
+          if (e.status === 'CONFIRMED') missing += 1;
+        }
+        onTournamentProgress?.(++done, wanted.length);
+      }
+    };
+    // 6 at a time: a first load of a 22-game division takes ~15 s; finished games are saved after that.
+    await Promise.all(Array.from({ length: 6 }, worker));
+
+    const finished = entries.filter((e) => e.status === 'CONFIRMED' && games[e.id]).map((e) => games[e.id]);
+    if (missing) forget(); // try the missing ones again next visit
+    return {
+      title: outline.title,
+      entries,
+      fixtures,
+      pools,
+      isFinal,
+      games,
+      totals: seasonTotals(finished),
+      missing,
+      noPlayByPlay,
+      stale: Boolean(outline.stale),
+    };
+  })().catch((err) => { forget(); throw err; });
+  const forget = () => { if (tournamentMemo.get(key)?.promise === promise) tournamentMemo.delete(key); };
+  tournamentMemo.set(key, { at: Date.now(), promise });
+  return promise;
+}
 
 // ---------- Public interface ----------
 
