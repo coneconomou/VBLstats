@@ -237,3 +237,20 @@ main { max-width: 1400px; margin: 0 auto; padding: 16px; }
   .digits { font-size: 38px; }
   .digits .dash { margin: 0 4px; }
 }
+
+/* ---------- Last season (Scout) ---------- */
+/* Anything Scout shows from last season is cool blue, so it never passes for this season's amber data. */
+:root { --prior: #7cc4ff; --prior-soft: rgba(124, 196, 255, .09); --prior-line: rgba(124, 196, 255, .4); }
+.prior-tag {
+  display: inline-block; font: 600 11px/1.4 Inter, system-ui, sans-serif; letter-spacing: .6px;
+  padding: 1px 6px; border-radius: 4px; color: var(--prior); background: var(--prior-soft); border: 1px solid var(--prior-line);
+  vertical-align: middle;
+}
+.prior-key { display: inline-flex; align-items: center; gap: 6px; font-family: Inter, system-ui, sans-serif; }
+.card.prior { border-color: var(--prior-line); background: linear-gradient(var(--prior-soft), var(--prior-soft)), var(--panel); }
+.card.prior:hover { border-color: var(--prior); }
+.card.prior .card-meta .prior-tag { margin-left: auto; }
+.notes li.prior { border-left-color: var(--prior); background: var(--prior-soft); }
+.prior-block { margin-top: 16px; padding: 2px 14px 4px; border-left: 4px solid var(--prior); background: var(--prior-soft); border-radius: 8px; }
+.prior-block h4 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.prior-text { color: var(--prior); margin: -4px 0 10px; }

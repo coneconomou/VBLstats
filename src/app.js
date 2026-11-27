@@ -8,7 +8,7 @@ import {
   nextOpponents, ladderRows, playerSeasonRows, sortRows, PLAYER_COLUMNS,
 } from './stats.js';
 import {
-  teamList, meetings, upcomingGames, recentGames, closeGames, teamComparison, teamLeaders, LEADER_CATEGORIES,
+  teamList, meetings, headToHead, seasonYear, teamsPresent, priorSearchOrder, upcomingGames, recentGames, closeGames, teamComparison, teamLeaders, LEADER_CATEGORIES,
   matchupBreakdown, refereeNotes, ordinal, currentStreak,
 } from './scout.js';
 import { markSvg } from './mark.js';
@@ -164,15 +164,18 @@ function card(g) {
       <span class="card-score">${played ? esc(t.score ?? '') : ''}</span>
     </div>`;
   return `
-    <a class="card" href="#/game/${esc(g.id)}">
+    <a class="card${g.prior ? ' prior' : ''}" href="#/game/${esc(g.id)}">
       ${row(a, b)}${row(b, a)}
-      <div class="card-meta">${status(g)}<span>${esc(formatDate(g.start))}</span></div>
+      <div class="card-meta">${status(g)}<span>${esc(formatDate(g.start))}</span>${g.prior ? priorTag(g.priorLabel) : ''}</div>
     </a>`;
 }
 
 // ---------- Ladder ----------
 
 async function renderLadder(token) {
+// Anything Scout shows from last season gets this tag (and the blue "prior" colour) so it can't pass for this season's.
+const priorTag = (label) => `<span class="prior-tag" title="From last season">${esc(label)}</span>`;
+
   const [standings, fixtures] = await Promise.all([
     getStandings(state.seasonId),
     // Only needed for the "Next" column, so a failure here shouldn't block the ladder.
@@ -378,30 +381,74 @@ async function renderScout(token, [idA, idB] = []) {
   if (!valid(idA) || !valid(idB) || idA === idB) {
     // Default to the next scheduled game, else the top two on the ladder.
     const pick = upcoming[0]?.teams.map((t) => t.id) ?? season.ladder.slice(0, 2).map((r) => r.id);
+// Last season's fixtures never change, so they're kept for the whole visit. Not in localStorage: searching
+// several divisions' worth would push the saved games out.
+const priorFixtureCache = new Map();
+function priorSeasonFixtures(seasonId) {
+  const key = `${getLeague()}:${seasonId}`;
+  if (!priorFixtureCache.has(key)) {
+    priorFixtureCache.set(key, getSeasonFixtures(seasonId, { save: false })
+      .catch((err) => { priorFixtureCache.delete(key); throw err; }));
+  }
+  return priorFixtureCache.get(key);
+}
+
+// Last season's meetings between the two teams, wherever they played. Teams keep their ids when they change
+// division, so look in the same competition's previous season first, then the other divisions. A division
+// with only one of them means they were apart (one division per team per season), so stop there.
+// Returns null if they weren't in the same division last season.
+async function priorMeetings(idA, idB) {
+  const year = seasonYear(state.seasons.find((s) => s.seasonId === state.seasonId)) - 1;
+  if (!year) return null;
+  const comps = COMPETITIONS_BY_LEAGUE[getLeague()].map(([id, name]) => ({ id, name }));
+  try {
+    for (const comp of priorSearchOrder(comps, compPicker.value)) {
+      const seasons = comp.id === compPicker.value ? state.seasons : (await getSeasons(comp.id)).data;
+      const s = seasons.find((x) => seasonYear(x) === year);
+      if (!s) continue;
+      const fx = await priorSeasonFixtures(s.seasonId);
+      const found = teamsPresent(fx.data, idA, idB);
+      if (found === 2) {
+        return { year, seasonId: s.seasonId, competition: comp.name, played: meetings(fx.data, fx.includes, idA, idB).played };
+      }
+      if (found === 1 && comp.id !== compPicker.value) return null;
+    }
+    return null;
+  } catch {
+    return { year, played: [], failed: true };
+  }
+}
+
+// Team and player averages for the season an old last meeting was played in.
+async function priorSeasonStats(seasonId) {
+  const [teamStats, playerStats] = await Promise.all([
+    getTeamSeasonStats(seasonId).catch(() => null),
+    getSeasonPlayerStats(seasonId).catch(() => null),
+  ]);
+  return {
+    teamStats: teamStats?.data ?? [],
+    players: playerStats ? playerSeasonRows(playerStats.data, playerStats.includes) : [],
+  };
+}
+
     [idA, idB] = pick.length === 2 ? pick : [teams[0].id, teams[1].id];
   }
   const a = teams.find((t) => t.id === idA);
   const b = teams.find((t) => t.id === idB);
 
-  // Head-to-head: this season first; if they haven't met yet, the previous season.
-  let h2h = meetings(fixtures.data, fixtures.includes, idA, idB);
-  let h2hSeason = { ...season, id: state.seasonId, name: seasonName() };
-  if (!h2h.played.length) {
-    const idx = state.seasons.findIndex((s) => s.seasonId === state.seasonId);
-    const prev = state.seasons[idx + 1];
-    if (prev) {
-      try {
-        const prevData = await scoutSeasonData(prev.seasonId);
-        const prevMeet = meetings(prevData.fixtures.data, prevData.fixtures.includes, idA, idB);
-        if (prevMeet.played.length) {
-          h2h = { played: prevMeet.played, next: h2h.next };
-          h2hSeason = { ...prevData, id: prev.seasonId, name: prev.nameLocal };
-        }
-      } catch { /* no previous-season head-to-head, fine */ }
-    }
-  }
-  const lastMeeting = h2h.played[0] ?? null;
-  const lastGame = lastMeeting ? await getGame(lastMeeting.id).catch(() => null) : null;
+  // Head-to-head: the last 5 meetings over this season and last, until they've met 3 times this season.
+  const current = meetings(fixtures.data, fixtures.includes, idA, idB);
+  const prior = current.played.length < 3 ? await priorMeetings(idA, idB) : null;
+  if (token !== renderToken) return;
+  const priorLabel = prior ? String(prior.year) : '';
+  const played = headToHead(current.played, prior?.played.map((g) => ({ ...g, priorLabel })) ?? []);
+  const showsPrior = played.some((g) => g.prior);
+  const lastMeeting = played[0] ?? null;
+  // The last meeting is compared with the averages of the season it was played in.
+  const [lastGame, lastSeason] = lastMeeting ? await Promise.all([
+    getGame(lastMeeting.id).catch(() => null),
+    lastMeeting.prior ? priorSeasonStats(prior.seasonId) : season,
+  ]) : [null, null];
   if (token !== renderToken) return;
 
   const ladderBy = Object.fromEntries(season.ladder.map((r) => [r.id, r]));
@@ -411,7 +458,10 @@ async function renderScout(token, [idA, idB] = []) {
   const close = { [idA]: closeGames(fixtures.data, idA), [idB]: closeGames(fixtures.data, idB) };
   const streaks = { [idA]: currentStreak(fixtures.data, fixtures.includes, idA), [idB]: currentStreak(fixtures.data, fixtures.includes, idB) };
   const notes = refereeNotes({ a, b, comparison, close, streaks, lastMeeting, lastGame, leadersA, leadersB });
-  const breakdown = lastGame ? matchupBreakdown(lastGame, h2hSeason.teamStats, h2hSeason.players) : null;
+  const breakdown = lastGame && lastSeason ? matchupBreakdown(lastGame, lastSeason.teamStats, lastSeason.players) : null;
+  const h2hNote = current.played.length >= 3
+    ? 'This season\'s meetings'
+    : `Last ${played.length > 1 ? `${played.length} meetings` : 'meeting'} over this season and last (last season counts until they've met 3 times this season)`;
 
   const option = (t, sel) => `<option value="${esc(t.id)}" ${t.id === sel ? 'selected' : ''}>${esc(t.name)}</option>`;
   const teamHead = (t) => {
@@ -425,8 +475,8 @@ async function renderScout(token, [idA, idB] = []) {
         ${form ? `<div class="scout-form" title="Last 5 games incl. finals, oldest to newest">${formPills(form)}</div>` : ''}
       </div>`;
   };
-  const nextInfo = h2h.next
-    ? `<div class="small">Next meeting</div><div>${esc(formatDate(h2h.next.start))}</div><div class="muted small">${esc(h2h.next.venue)} · ${esc(roundLabel(h2h.next.round))}</div>`
+  const nextInfo = current.next
+    ? `<div class="small">Next meeting</div><div>${esc(formatDate(current.next.start))}</div><div class="muted small">${esc(current.next.venue)} · ${esc(roundLabel(current.next.round))}</div>`
     : '<div class="muted small">No upcoming game between these teams</div>';
 
   app.innerHTML = `
@@ -454,7 +504,7 @@ async function renderScout(token, [idA, idB] = []) {
     ${notes.length ? `
     <section class="panel">
       <h3>Referee notes</h3>
-      <ul class="notes">${notes.map((n) => `<li class="${n.tone}">${esc(n.text)}</li>`).join('')}</ul>
+      <ul class="notes">${notes.map((n) => `<li class="${n.tone}${n.prior ? ' prior' : ''}">${n.prior ? `${priorTag(priorLabel)} ` : ''}${esc(n.text)}</li>`).join('')}</ul>
     </section>` : ''}
 
     ${comparison.length ? `
@@ -482,9 +532,10 @@ async function renderScout(token, [idA, idB] = []) {
     </section>
 
     <section class="panel">
-      <h3>Head to head${h2hSeason.id !== state.seasonId && h2h.played.length ? ` <span class="muted small">(${esc(h2hSeason.name)}: no meetings yet this season)</span>` : ''}</h3>
-      ${h2h.played.length ? `<div class="cards">${h2h.played.map(card).join('')}</div>` : '<p class="muted">These teams haven\'t played each other this season or last.</p>'}
-      ${breakdown ? lastMeetingHtml(lastMeeting, breakdown, h2hSeason.name) : (lastMeeting ? '<p class="muted">Box score for the last meeting is unavailable right now.</p>' : '')}
+      <h3>Head to head${showsPrior ? ` <span class="prior-key">${priorTag(priorLabel)} <span class="muted small">= last season${prior.competition !== compPicker.selectedOptions[0]?.text ? `, in ${esc(prior.competition)}` : ''}</span></span>` : ''}</h3>
+      ${played.length ? `<p class="muted small">${esc(h2hNote)}.</p><div class="cards">${played.map((g) => card(g)).join('')}</div>` : `<p class="muted">These teams haven't played each other this season or last.</p>`}
+      ${prior?.failed ? '<p class="muted small">Couldn\'t check last season\'s meetings right now.</p>' : ''}
+      ${breakdown ? lastMeetingHtml(lastMeeting, breakdown, lastMeeting.prior ? priorLabel : seasonName()) : (lastMeeting ? '<p class="muted">Box score for the last meeting is unavailable right now.</p>' : '')}
     </section>
 
     <section class="scout-grid">
@@ -531,7 +582,9 @@ function lastMeetingHtml(meeting, breakdown, seasonLabel) {
     return `<span class="${cls}">${d > 0 ? '+' : ''}${f1(d)}</span>`;
   };
   return `
-    <h4>Last meeting vs ${esc(seasonLabel)} averages <span class="muted small">${esc(formatDate(meeting.start))}</span></h4>
+    <div class="${meeting.prior ? 'prior-block' : ''}">
+    <h4>${meeting.prior ? `${priorTag(seasonLabel)} ` : ''}Last meeting vs ${esc(seasonLabel)} averages <span class="muted small">${esc(formatDate(meeting.start))}</span></h4>
+    ${meeting.prior ? `<p class="small prior-text">Last season's game, players and averages: rosters may have changed since.</p>` : ''}
     <div class="scout-grid">
       ${meeting.teams.map((t) => {
         const bd = breakdown[t.id];
@@ -553,7 +606,8 @@ function lastMeetingHtml(meeting, breakdown, seasonLabel) {
         </div>`;
       }).join('')}
     </div>
-    <p class="muted small"><span class="foul-key trouble">Orange</span> = 4 fouls, <span class="foul-key out">red</span> = 5 or more. <span class="tag">T</span> technical, <span class="tag">U</span> unsportsmanlike.</p>`;
+    <p class="muted small"><span class="foul-key trouble">Orange</span> = 4 fouls, <span class="foul-key out">red</span> = 5 or more. <span class="tag">T</span> technical, <span class="tag">U</span> unsportsmanlike.</p>
+    </div>`;
 }
 
 function recentHtml(games) {

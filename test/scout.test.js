@@ -6,6 +6,7 @@ import { ladderRows, playerSeasonRows } from '../src/stats.js';
 import {
   playerFouls, teamComparison, rankOf, ordinal, teamList, meetings, recentGames, closeGames,
   teamLeaders, matchupBreakdown, refereeNotes, upcomingGames, currentStreak,
+  headToHead, seasonYear, teamsPresent, priorSearchOrder,
 } from '../src/scout.js';
 
 const load = (n) => JSON.parse(readFileSync(new URL(`./fixtures/${n}.json`, import.meta.url)));
@@ -130,4 +131,48 @@ test('referee note never invents "0.0 fouls drawn" when fouls drawn is not recor
   const notes = refereeNotes({ a, b, comparison: teamComparison(league, 'A', 'B') }).map((n) => n.text).join('\n');
   assert.match(notes, /Team A attack contact: they shoot 30\.0 free throws a game \(1st for FTA\)/);
   assert.doesNotMatch(notes, /draw 0\.0 fouls/);
+});
+
+test('headToHead: last season fills in until they have met 3 times this season', () => {
+  const g = (id) => ({ id });
+  const prior = ['p1', 'p2', 'p3', 'p4'].map(g);
+  assert.deepEqual(headToHead([], prior).map((x) => [x.id, x.prior]),
+    [['p1', true], ['p2', true], ['p3', true], ['p4', true]]);
+  assert.deepEqual(headToHead([g('c1'), g('c2')], prior).map((x) => [x.id, Boolean(x.prior)]),
+    [['c1', false], ['c2', false], ['p1', true], ['p2', true], ['p3', true]], 'capped at 5, newest first');
+  assert.deepEqual(headToHead(['c1', 'c2', 'c3', 'c4'].map(g), prior).map((x) => x.id), ['c1', 'c2', 'c3', 'c4'],
+    '3+ meetings this season: this season only, all of them');
+  assert.deepEqual(headToHead([g('c1')], []).map((x) => x.id), ['c1']);
+  assert.equal(prior[0].prior, undefined, 'inputs untouched');
+});
+
+test('seasonYear, teamsPresent', () => {
+  assert.equal(seasonYear({ nameLocal: '2025 Championship Men' }), 2025);
+  assert.equal(seasonYear({ nameLocal: 'NBL1 South', startDate: '2024-04-01' }), 2024);
+  assert.equal(seasonYear(undefined), null);
+  assert.equal(teamsPresent(season.data, MU, CAM), 2);
+  assert.equal(teamsPresent(season.data, MU, 'not-a-team'), 1);
+  assert.equal(teamsPresent(season.data, 'x', 'y'), 0);
+});
+
+test('priorSearchOrder: same competition first, then same-gender divisions, no national finals', () => {
+  const comps = [
+    { id: 'cm', name: 'Championship Men' }, { id: 'cw', name: 'Championship Women' },
+    { id: 'd1m', name: 'Division One Men' }, { id: 'd1w', name: 'Division One Women' },
+    { id: 'fm', name: 'National Finals Men' },
+  ];
+  assert.deepEqual(priorSearchOrder(comps, 'd1m').map((c) => c.id), ['d1m', 'cm']);
+  assert.deepEqual(priorSearchOrder(comps, 'cw').map((c) => c.id), ['cw', 'd1w']);
+  assert.deepEqual(priorSearchOrder(comps, 'fm').map((c) => c.id), ['fm', 'cm', 'd1m']);
+  assert.deepEqual(priorSearchOrder(comps, 'nope'), []);
+});
+
+test('refereeNotes: a last meeting from last season says so', () => {
+  const a = { id: MU, name: 'Melbourne University' };
+  const b = { id: CAM, name: 'Camberwell' };
+  const lastMeeting = { ...meetings(season.data, season.includes, MU, CAM).played[0], prior: true };
+  const notes = refereeNotes({ a, b, comparison: [], lastMeeting, lastGame: game, priorLabel: '2025 season' });
+  const note = notes.find((n) => n.text.startsWith('Last meeting'));
+  assert.equal(note.prior, true);
+  assert.match(note.text, /^Last meeting \(2025 season\): Melbourne University 100–111 Camberwell/);
 });

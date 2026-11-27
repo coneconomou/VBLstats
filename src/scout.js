@@ -93,6 +93,37 @@ export function meetings(fixtures, includes, idA, idB) {
   return { played, next: next ? summariseFixture(next, includes) : null };
 }
 
+// The head-to-head list Scout shows. Early in a season there isn't much to go on, so until the teams have met
+// `enough` times this season, last season's meetings fill the list up to `limit` (newest first). Last-season
+// games are tagged `prior: true` so they can be marked as such.
+export function headToHead(current, prior = [], { enough = 3, limit = 5 } = {}) {
+  if (current.length >= enough) return current;
+  return [...current, ...prior.map((g) => ({ ...g, prior: true }))].slice(0, limit);
+}
+
+// "2025 Championship Men" -> 2025. Falls back to the start date for oddly named seasons.
+export function seasonYear(season) {
+  const y = /^\d{4}\b/.exec(season?.nameLocal ?? '')?.[0] ?? season?.startDate?.slice(0, 4);
+  return y ? Number(y) : null;
+}
+
+// How many of the two teams appear in a season's fixtures (0, 1 or 2).
+export function teamsPresent(fixtures, idA, idB) {
+  return [idA, idB].filter((id) => fixtures.some((f) => involves(f, id))).length;
+}
+
+// Where to look for last season's meetings: the same competition first, then the league's other competitions
+// of the same gender, since teams move up and down divisions (their ids stay the same). National finals
+// competitions are only searched when they're the one being viewed. `competitions` is [{ id, name }].
+export function priorSearchOrder(competitions, currentId) {
+  const gender = (name) => (/\bwomen\b/i.test(name) ? 'women' : /\bmen\b/i.test(name) ? 'men' : null);
+  const current = competitions.find((c) => c.id === currentId);
+  if (!current) return [];
+  const others = competitions.filter((c) => c.id !== currentId
+    && gender(c.name) === gender(current.name) && !/finals/i.test(c.name));
+  return [current, ...others];
+}
+
 // Upcoming games in the season, soonest first: quick picks for "who am I refereeing next".
 export function upcomingGames(fixtures, includes, limit = 8) {
   return fixtures
@@ -215,7 +246,8 @@ export function matchupBreakdown(game, teamSeasonStats, playerRows) {
 
 const n1 = (v) => (Math.round(v * 10) / 10).toFixed(1);
 
-export function refereeNotes({ a, b, comparison, close, streaks, lastMeeting, lastGame, leadersA, leadersB }) {
+// A last meeting from last season (`lastMeeting.prior`) says which season it was and is tagged `prior` so it can be marked.
+export function refereeNotes({ a, b, comparison, close, streaks, lastMeeting, lastGame, leadersA, leadersB, priorLabel = 'last season' }) {
   const notes = [];
   const metric = (key) => comparison.find((m) => m.key === key);
   const teams = [[a, 'a', 'rankA', leadersA, close?.[a.id], streaks?.[a.id]], [b, 'b', 'rankB', leadersB, close?.[b.id], streaks?.[b.id]]];
@@ -287,7 +319,8 @@ export function refereeNotes({ a, b, comparison, close, streaks, lastMeeting, la
       .filter(Boolean);
     notes.push({
       tone: extras.length || fouledOut.length ? 'warn' : 'info',
-      text: `Last meeting: ${h.name} ${h.score}–${w.score} ${w.name}, with ${fh.fouls} and ${fw.fouls} fouls`
+      ...(lastMeeting.prior ? { prior: true } : {}),
+      text: `Last meeting${lastMeeting.prior ? ` (${priorLabel})` : ''}: ${h.name} ${h.score}–${w.score} ${w.name}, with ${fh.fouls} and ${fw.fouls} fouls`
         + `${extras.length ? ` and ${extras.join(', ')}` : ''}${fouledOut.length ? `. Finished with 5+ fouls: ${fouledOut.join(', ')}` : ''}.`,
     });
   }

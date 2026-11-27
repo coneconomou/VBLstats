@@ -75,8 +75,9 @@ const bigv = {};
 
 bigv.getSeasons = (competitionId) => synergy(`competitions/${competitionId}/seasons`);
 
-bigv.getSeasonFixtures = (seasonId) =>
-  synergy(`seasons/${seasonId}/fixtures`, { limit: '500', include: 'entities,venues,competitions,seasons' })
+// `save: false` skips the localStorage copy (Scout's search through last season's divisions).
+bigv.getSeasonFixtures = (seasonId, { save = true } = {}) =>
+  synergy(`seasons/${seasonId}/fixtures`, { limit: '500', include: 'entities,venues,competitions,seasons' }, { save })
     .then((r) => ({ ...r, data: cleanFixtures(r.data) }));
 
 bigv.getStandings = (seasonId) =>
